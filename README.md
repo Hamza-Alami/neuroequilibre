@@ -64,6 +64,13 @@ npm run build
 npm run lint
 ```
 
+## Pour contribuer / Onboarding
+
+Pour donner accès à un collaborateur (GitHub, Vercel, Supabase, setup local) :
+
+- Guide ami : [`docs/ONBOARDING.md`](docs/ONBOARDING.md)
+- Checklist propriétaire : [`docs/ACCESS_CHECKLIST.md`](docs/ACCESS_CHECKLIST.md)
+
 ## Stack
 
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS) · Framer Motion · jsPDF
