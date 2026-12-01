@@ -24,25 +24,27 @@ Stack : **Next.js 16** · React 19 · TypeScript · Tailwind CSS 4 · **Supabase
 | **Node.js 22+** | Requis (`engines` dans `package.json`) |
 | **Git** | Clone + push sur `main` |
 | **Cursor** (ou VS Code) | Édition locale |
-| Comptes | **GitHub**, **Vercel**, **Supabase** (mêmes e-mails que ceux invités par Hamza) |
+| Comptes | **GitHub** + **Supabase** (obligatoires). **Vercel** seulement si tu dois gérer le déploiement / domaines toi-même |
 
 ---
 
 ## 3. Accès — ce que Hamza doit t’inviter / Getting access
 
-Demande à Hamza (propriétaire) de t’inviter **avant** de cloner / déployer. Il a besoin de ton :
+Demande à Hamza (propriétaire) de t’inviter **avant** de cloner. Il a besoin de ton :
 
-1. **GitHub** — username ou e-mail  
-2. **Vercel** — e-mail du compte  
-3. **Supabase** — e-mail du compte  
+1. **GitHub** — username ou e-mail (**obligatoire**)  
+2. **Supabase** — e-mail du compte (**obligatoire** pour le SQL)  
+3. **Vercel** — e-mail du compte (**optionnel** — voir ci-dessous)
 
 Puis il t’invite à :
 
 | Service | Quoi |
 |---------|------|
 | [GitHub — Hamza-Alami/neuroequilibre](https://github.com/Hamza-Alami/neuroequilibre) | Collaborateur **Write** ou **Admin** |
-| [Vercel](https://vercel.com/dashboard) | Membre / accès au projet **neuroequilibre** (déploiements) |
 | [Supabase](https://supabase.com/dashboard/project/xwwjdbtijxqtwkicrteo) | Projet `xwwjdbtijxqtwkicrteo` en **Developer** (SQL) ou **Owner** (réglages complets) |
+| [Vercel](https://vercel.com/dashboard) | **Optionnel** : membre du projet seulement si le plan Vercel le permet (Pro) **ou** si le projet t’a été transféré |
+
+**Vercel n’est pas obligatoire pour coder.** Si Hamza garde le déploiement : tu pushes sur `main` (ou tu ouvres une PR) → le site se met à jour via son projet Vercel. Sur plan **Hobby**, les invites d’équipe sont impossibles ; voir [`ACCESS_CHECKLIST.md`](./ACCESS_CHECKLIST.md) §2bis (Option A recommandée).
 
 Hamza te partage aussi **en privé** (chat / 1Password, **jamais** dans git) les variables d’environnement (voir §5) et éventuellement un login admin, ou il crée un utilisateur pour toi.
 
@@ -157,11 +159,12 @@ Les règles métier critiques (réservation, trop-perçu, etc.) vivent souvent e
 ## 9. Déploiement / Deploy
 
 - Branche de prod : **`main`**.  
-- Push sur `main` → **Vercel** rebuild + deploy automatique.  
+- Push (ou merge) sur `main` → **Vercel** rebuild + deploy automatique sur le projet existant.  
 - URL : https://neuroequilibre.vercel.app  
 - Dashboard Vercel : projet lié au repo GitHub `Hamza-Alami/neuroequilibre` (même projet que la prod).  
 
-Pas besoin d’un second projet Vercel : tu déploies sur le **même** projet après invitation.
+**Accès dashboard Vercel** : utile pour env vars / domaines / redeploys manuels, mais **pas requis** si quelqu’un d’autre (ex. Hamza) possède déjà le projet et que tes pushes Git déclenchent le deploy.  
+Sur **Hobby**, Vercel ne collabore pas sur les repos privés : si ton push ne déploie pas, Hamza merge / redeploy. Pas de second projet Vercel à créer.
 
 ---
 
@@ -209,9 +212,9 @@ Pas besoin d’un second projet Vercel : tu déploies sur le **même** projet ap
 
 ## Quick start (checklist ami / friend’s checklist)
 
-1. Envoyer à Hamza : e-mails / username GitHub + Vercel + Supabase.  
-2. Accepter les 3 invitations.  
+1. Envoyer à Hamza : username / e-mail **GitHub** + e-mail **Supabase** (Vercel seulement si tu dois gérer le deploy).  
+2. Accepter les invitations GitHub + Supabase (et Vercel si proposée).  
 3. Recevoir `.env.local` (valeurs) en privé.  
 4. `git clone` → `npm install` → `.env.local` → `npm run dev`.  
-5. Ouvrir Cursor sur le repo ; push sur `main` pour déployer.  
+5. Ouvrir Cursor sur le repo ; push / PR sur `main` pour déployer (Hamza peut redeployer si Hobby bloque).  
 6. Pour du SQL : migration dans `supabase/migrations/` → exécuter dans SQL Editor → push code.

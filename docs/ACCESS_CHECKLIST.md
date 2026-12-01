@@ -32,7 +32,10 @@ Repo : https://github.com/Hamza-Alami/neuroequilibre
 
 ---
 
-## 2. Vercel — accès déploiement
+## 2. Vercel — accès déploiement (si plan Pro)
+
+> Sur **Hobby**, Vercel **ne permet pas** d’inviter des membres d’équipe.  
+> Si tu ne peux pas inviter → saute cette section et vois **§2bis** ci-dessous.
 
 1. Ouvre le [dashboard Vercel](https://vercel.com/dashboard).  
 2. Projet lié à **neuroequilibre** / domaine [neuroequilibre.vercel.app](https://neuroequilibre.vercel.app).  
@@ -43,6 +46,82 @@ Repo : https://github.com/Hamza-Alami/neuroequilibre
 
 - [ ] Invitation Vercel envoyée  
 - [ ] L’ami voit le projet et les déploiements  
+
+---
+
+## 2bis. Si tu ne peux pas inviter sur Vercel (plan Hobby)
+
+**Constat** : le plan **Hobby** n’autorise pas les invitations d’équipe (collaboration = **Pro** / Enterprise). Ce n’est pas un bug de ton côté.
+
+### Option A — la plus simple pour coder (recommandée)
+
+L’ami n’a **pas besoin** de Vercel au quotidien. Tu gardes le projet Vercel.
+
+1. Invite-le sur **GitHub** en **Write** (§1) et sur **Supabase** (§3).  
+2. Partage les env vars en privé (§4).  
+3. Il clone, code localement, pousse sur `main` (ou ouvre une PR que tu merges).
+
+**Déploiement** : le projet reste chez toi ; un push sur `main` continue de déclencher Vercel **si** le commit est bien pris en charge (voir caveat).
+
+**Caveat Hobby + repo privé** : Vercel n’autorise les déploiements Git que pour le **propriétaire** du compte Hobby. Si le push de l’ami ne déploie pas :
+
+- tu merges sa PR / tu pushes toi-même, **ou**  
+- tu cliques **Redeploy** sur le dernier déploiement dans le dashboard Vercel.
+
+L’URL de prod reste la même. L’ami code sans toucher à Vercel.
+
+- [ ] GitHub Write + Supabase faits  
+- [ ] Env vars partagées  
+- [ ] Test : un push / merge sur `main` → site à jour (redeploy manuel si besoin)
+
+### Option B — transférer le projet Vercel vers le compte de l’ami
+
+Utile seulement si **l’ami** doit gérer domaines, env vars Vercel, ou les déploiements lui-même.
+
+**Important** : le bouton *Transfer Project* du dashboard ne liste que les équipes **dont tu es déjà membre**. Entre deux comptes Hobby distincts, ce flux UI ne marche en général **pas** (pas d’invitation Hobby). Deux chemins :
+
+#### B1 — Transfer UI (si l’ami a une équipe Pro et t’y a invité)
+
+1. L’ami t’invite sur **son** équipe Vercel Pro ; tu acceptes.  
+2. Chez toi : projet **neuroequilibre** → **Settings** → **General** → bas de page → **Transfer Project** / **Transfer**.  
+3. Choisis l’équipe de l’ami → vérifie domaines, alias, env vars listés → **Transfer**.  
+4. Attends la fin (quelques secondes à quelques minutes) ; e-mails de confirmation.
+
+#### B2 — Transfert vers un autre compte Hobby (claim / transfer-request)
+
+1. Crée une **transfer request** (API Vercel `POST /projects/{idOrName}/transfer-request`, ou flux « Claim Deployments » documenté par Vercel).  
+2. Tu obtiens un `code` (valide **24 h**) et une URL du type :  
+   `https://vercel.com/claim-deployment?code=…`  
+3. Envoie cette URL **en privé** à l’ami (quiconque l’ouvre peut prendre le projet).  
+4. L’ami se connecte à **son** Vercel → choisit son équipe Hobby → **Transfer** / **Accept**.
+
+**Après le transfert (B1 ou B2) — à faire côté ami :**
+
+- Vérifier **Settings → Environment Variables** (elles partent en général avec le projet).  
+- Vérifier **Domains** (domaine custom / alias).  
+- **Git** : reconnecter le repo GitHub sous *son* compte si l’intégration est cassée (Settings → Git).  
+- Faire un **Redeploy** de test.
+
+**Caveats :**
+
+- Tu **perds** le contrôle des déploiements tant qu’il ne te ré-invite pas (nécessite Pro de son côté).  
+- Domaines + env vars projet **suivent** en général le transfert ; les **intégrations** (hors Git) doivent souvent être **rebranchées**.  
+- URL custom / domaine déjà lié au projet : reste en principe la même.  
+- URL `*.vercel.app` : peut **changer** de namespace / slug selon le nouveau propriétaire — **vérifier** après transfert.  
+- Doc officielle : [Transferring a project](https://vercel.com/docs/projects/transferring-projects) · [Claim Deployments](https://vercel.com/docs/deployments/claim-deployments).
+
+- [ ] Transfert initié  
+- [ ] Ami a accepté / claim  
+- [ ] Env + domaines + Git OK chez lui  
+- [ ] Redeploy de test OK  
+
+### Option C — passer en Pro pour inviter
+
+Upgrade Vercel **Pro** (essai possible) → **Settings → Members → Invite**.  
+Utile si vous voulez tous les deux le dashboard Vercel sans changer de propriétaire. Coût : sièges payants (~$20 / membre / mois hors trial).
+
+- [ ] Upgrade Pro (si choisi)  
+- [ ] Invitation Members envoyée  
 
 ---
 
