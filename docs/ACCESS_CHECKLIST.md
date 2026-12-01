@@ -32,6 +32,32 @@ Repo : https://github.com/Hamza-Alami/neuroequilibre
 
 ---
 
+## 1bis. Cursor + GitHub — si l’ami ne voit pas le repo dans Cursor
+
+Message typique : *« The worker still can't reach Hamza-Alami/neuroequilibre… Cursor only lists GitHub repos you can push to… Cursor GitHub app isn't installed on that repo or your account has no push access… »*
+
+### Toi (Hamza — propriétaire)
+
+- [ ] Collaborateur invité en **Write** ou **Admin** (§1)  
+- [ ] L’ami a **accepté** l’invitation (pending = pas d’accès)  
+- [ ] Compte **personnel** : [Settings → Applications → Installed GitHub Apps](https://github.com/settings/installations) → **Cursor** → Repository access → **All** ou `neuroequilibre`  
+- [ ] Si le repo était sous une **org** : org Settings → Third-party access / GitHub Apps → autoriser **Cursor** pour ce repo  
+
+Ce repo est sous le compte perso **Hamza-Alami** (pas une org) — le point Apps installées suffit en général.
+
+### Ami
+
+- [ ] Accepter l’invite collaborateur ([notifications](https://github.com/notifications) / e-mail) **avant** d’ouvrir Cursor  
+- [ ] Vérifier push : https://github.com/Hamza-Alami/neuroequilibre — onglet Settings absent + clone OK mais push KO → invite non acceptée / mauvais rôle  
+- [ ] Cursor → **Settings → GitHub / Account** → reconnecter ; autoriser l’app Cursor sur `Hamza-Alami/neuroequilibre` (ou All)  
+- [ ] **Chemin le plus simple** : `git clone` HTTPS/SSH → **File → Open Folder** dans Cursor (Agent local, sans worker Cloud / « Project from GitHub »)  
+
+Le déploiement live ne change pas : push sur `main` → Vercel (même projet).
+
+Voir aussi [`ONBOARDING.md`](./ONBOARDING.md) §3 (Cursor + GitHub).
+
+---
+
 ## 2. Vercel — accès déploiement (si plan Pro)
 
 > Sur **Hobby**, Vercel **ne permet pas** d’inviter des membres d’équipe.  

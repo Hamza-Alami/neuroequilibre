@@ -50,6 +50,26 @@ Hamza te partage aussi **en privé** (chat / 1Password, **jamais** dans git) les
 
 Checklist propriétaire : [`docs/ACCESS_CHECKLIST.md`](./ACCESS_CHECKLIST.md).
 
+### Cursor + GitHub — dépannage / troubleshooting
+
+Si Cursor affiche *« The worker still can't reach Hamza-Alami/neuroequilibre »* ou *« Cursor only lists GitHub repos you can push to »* :
+
+**Côté Hamza (propriétaire)**
+
+1. Invite le collaborateur en **Write** (ou **Admin**) sur le repo ([Settings → Collaborators](https://github.com/Hamza-Alami/neuroequilibre/settings/access)).
+2. L’ami doit **accepter** l’invitation e-mail / GitHub — une invite **pending** = **aucun** accès push.
+3. Compte **personnel** (ce repo) : [GitHub → Settings → Applications → Installed GitHub Apps](https://github.com/settings/installations) → **Cursor** → Repository access → **All** ou sélectionne `neuroequilibre`.
+4. Si le repo était sous une **org** : org Settings → Third-party access / GitHub Apps peut bloquer Cursor — autoriser l’app Cursor pour ce repo.
+
+**Côté ami**
+
+1. **Accepter** d’abord l’invitation collaborateur ([notifications GitHub](https://github.com/notifications) ou e-mail).
+2. Confirmer le push : ouvrir https://github.com/Hamza-Alami/neuroequilibre — si l’onglet **Settings** manque et que le clone marche mais pas le push → invite non acceptée / mauvais rôle.
+3. Cursor : **Settings → GitHub / Account** → reconnecter ; autoriser l’app GitHub **Cursor** avec accès à `Hamza-Alami/neuroequilibre` (ou **All repositories**).
+4. **Alternative qui marche toujours** : clone HTTPS/SSH en terminal, puis **File → Open Folder** dans Cursor. Pas besoin du worker Cloud / « Project from GitHub » si l’app est bloquée. L’Agent local fonctionne sur un clone local. Le déploiement live reste le même : `git push` sur `main`.
+
+Détail propriétaire : [`ACCESS_CHECKLIST.md`](./ACCESS_CHECKLIST.md) §1bis.
+
 ---
 
 ## 4. Clone + setup local / Clone & local setup
@@ -216,5 +236,6 @@ Sur **Hobby**, Vercel ne collabore pas sur les repos privés : si ton push ne d�
 2. Accepter les invitations GitHub + Supabase (et Vercel si proposée).  
 3. Recevoir `.env.local` (valeurs) en privé.  
 4. `git clone` → `npm install` → `.env.local` → `npm run dev`.  
-5. Ouvrir Cursor sur le repo ; push / PR sur `main` pour déployer (Hamza peut redeployer si Hobby bloque).  
-6. Pour du SQL : migration dans `supabase/migrations/` → exécuter dans SQL Editor → push code.
+5. Ouvrir le dossier local dans Cursor (**File → Open Folder**) — plus simple que « Project from GitHub » si l’app Cursor ne voit pas le repo.  
+6. Push / PR sur `main` pour déployer (Hamza peut redeployer si Hobby bloque).  
+7. Pour du SQL : migration dans `supabase/migrations/` → exécuter dans SQL Editor → push code.
