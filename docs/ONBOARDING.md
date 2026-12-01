@@ -50,23 +50,41 @@ Hamza te partage aussi **en privé** (chat / 1Password, **jamais** dans git) les
 
 Checklist propriétaire : [`docs/ACCESS_CHECKLIST.md`](./ACCESS_CHECKLIST.md).
 
-### Cursor + GitHub — dépannage / troubleshooting
+### Cursor + GitHub — dépannage Cloud Project / worker
 
-Si Cursor affiche *« The worker still can't reach Hamza-Alami/neuroequilibre »* ou *« Cursor only lists GitHub repos you can push to »* :
+Messages typiques :
 
-**Côté Hamza (propriétaire)**
+- *« Project's owner still can't access Hamza-Alami/neuroequilibre »*
+- *« Cursor GitHub app isn't installed on that repo… Install or grant the app for that repo »*
+- *« The worker still can't reach… »* / *« Cursor only lists GitHub repos you can push to »*
 
-1. Invite le collaborateur en **Write** (ou **Admin**) sur le repo ([Settings → Collaborators](https://github.com/Hamza-Alami/neuroequilibre/settings/access)).
-2. L’ami doit **accepter** l’invitation e-mail / GitHub — une invite **pending** = **aucun** accès push.
-3. Compte **personnel** (ce repo) : [GitHub → Settings → Applications → Installed GitHub Apps](https://github.com/settings/installations) → **Cursor** → Repository access → **All** ou sélectionne `neuroequilibre`.
-4. Si le repo était sous une **org** : org Settings → Third-party access / GitHub Apps peut bloquer Cursor — autoriser l’app Cursor pour ce repo.
+**Important :** l’accès GitHub **Write** (collaborateur) **ne suffit pas** pour *Project from GitHub* / Cloud Agent. Cursor clone via l’**app GitHub Cursor** installée sur le **compte propriétaire** du repo privé, puis vérifie aussi que l’utilisateur déclencheur a bien accès au repo. Docs : [GitHub integration](https://cursor.com/docs/integrations/github), [Cloud Agent security](https://cursor.com/docs/cloud-agent/security). App : [github.com/apps/cursor](https://github.com/apps/cursor).
 
-**Côté ami**
+#### A. Hamza (propriétaire du repo) — souvent **obligatoire** pour un repo privé
 
-1. **Accepter** d’abord l’invitation collaborateur ([notifications GitHub](https://github.com/notifications) ou e-mail).
-2. Confirmer le push : ouvrir https://github.com/Hamza-Alami/neuroequilibre — si l’onglet **Settings** manque et que le clone marche mais pas le push → invite non acceptée / mauvais rôle.
-3. Cursor : **Settings → GitHub / Account** → reconnecter ; autoriser l’app GitHub **Cursor** avec accès à `Hamza-Alami/neuroequilibre` (ou **All repositories**).
-4. **Alternative qui marche toujours** : clone HTTPS/SSH en terminal, puis **File → Open Folder** dans Cursor. Pas besoin du worker Cloud / « Project from GitHub » si l’app est bloquée. L’Agent local fonctionne sur un clone local. Le déploiement live reste le même : `git push` sur `main`.
+Sans ça, le Cloud Project de Fouad échoue même s’il a Write.
+
+1. Ouvre [https://github.com/settings/installations](https://github.com/settings/installations) (ou **Settings → Applications → Installed GitHub Apps**).
+2. Trouve **Cursor** → **Configure**.
+3. **Repository access** : soit **All repositories**, soit **Only select repositories** et **ajoute** `neuroequilibre` (owner `Hamza-Alami`).
+4. **Save**.
+5. Si l’app **Cursor** n’apparaît pas du tout : installe-la depuis Cursor (**Settings → GitHub / Account → Connect**) ou directement [https://github.com/apps/cursor](https://github.com/apps/cursor), puis accorde le repo (All ou `neuroequilibre`).
+6. Vérifie aussi que le collaborateur est bien invité en **Write** (ou Admin) et a **accepté** l’invite ([Collaborators](https://github.com/Hamza-Alami/neuroequilibre/settings/access)).
+
+#### B. Fouad (collaborateur) — sur **son** compte GitHub / Cursor
+
+1. **Accepter** l’invitation collaborateur ([notifications](https://github.com/notifications) / e-mail) — pending = aucun push.
+2. Confirmer le repo : https://github.com/Hamza-Alami/neuroequilibre (clone + push OK).
+3. Même parcours app : [https://github.com/settings/installations](https://github.com/settings/installations) → **Cursor** → Configure → préférer **All repositories** (ou sélectionner les repos où il collabore, dont `neuroequilibre` s’il apparaît).
+4. Cursor → **Settings → GitHub / Account** → reconnecter / accepter toute auth pending.
+5. Réessayer *Project from GitHub* **après** que Hamza a fait l’étape A.
+
+#### C. Contournement recommandé (marche même si Cloud échoue)
+
+1. `git clone https://github.com/Hamza-Alami/neuroequilibre.git` (HTTPS ou SSH).
+2. Cursor → **File → Open Folder** → dossier local.
+3. Agent **local** : OK. **Pas** besoin de Cloud Project / worker.
+4. Déploiement : `git push` sur `main` → Vercel de Hamza (inchangé).
 
 Détail propriétaire : [`ACCESS_CHECKLIST.md`](./ACCESS_CHECKLIST.md) §1bis.
 

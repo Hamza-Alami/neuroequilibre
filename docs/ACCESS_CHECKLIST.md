@@ -32,27 +32,33 @@ Repo : https://github.com/Hamza-Alami/neuroequilibre
 
 ---
 
-## 1bis. Cursor + GitHub — si l’ami ne voit pas le repo dans Cursor
+## 1bis. Cursor Cloud Project — app GitHub (owner + collaborateur)
 
-Message typique : *« The worker still can't reach Hamza-Alami/neuroequilibre… Cursor only lists GitHub repos you can push to… Cursor GitHub app isn't installed on that repo or your account has no push access… »*
+Messages typiques : *« Project's owner still can't access Hamza-Alami/neuroequilibre »* · *« Cursor GitHub app isn't installed on that repo »* · *« The worker still can't reach… »*
 
-### Toi (Hamza — propriétaire)
+**Write collaborateur ≠ Cloud Project.** Pour un repo **privé**, Cursor clone via l’**app GitHub Cursor** sur le compte **propriétaire** ; le collaborateur doit aussi autoriser l’app de son côté. App : [github.com/apps/cursor](https://github.com/apps/cursor).
 
-- [ ] Collaborateur invité en **Write** ou **Admin** (§1)  
-- [ ] L’ami a **accepté** l’invitation (pending = pas d’accès)  
-- [ ] Compte **personnel** : [Settings → Applications → Installed GitHub Apps](https://github.com/settings/installations) → **Cursor** → Repository access → **All** ou `neuroequilibre`  
-- [ ] Si le repo était sous une **org** : org Settings → Third-party access / GitHub Apps → autoriser **Cursor** pour ce repo  
+### A. Toi (Hamza — propriétaire) — souvent bloquant
 
-Ce repo est sous le compte perso **Hamza-Alami** (pas une org) — le point Apps installées suffit en général.
+- [ ] Collaborateur invité en **Write** / **Admin** (§1) et invite **acceptée**  
+- [ ] [github.com/settings/installations](https://github.com/settings/installations) → **Cursor** → **Configure**  
+- [ ] Repository access : **All repositories** **ou** **Only select** + ajouter `neuroequilibre` → **Save**  
+- [ ] Si Cursor n’est pas installé : Cursor Settings → GitHub connect, ou [github.com/apps/cursor](https://github.com/apps/cursor), puis accorder le repo  
 
-### Ami
+Ce repo est sous le compte perso **Hamza-Alami** (pas une org).
 
-- [ ] Accepter l’invite collaborateur ([notifications](https://github.com/notifications) / e-mail) **avant** d’ouvrir Cursor  
-- [ ] Vérifier push : https://github.com/Hamza-Alami/neuroequilibre — onglet Settings absent + clone OK mais push KO → invite non acceptée / mauvais rôle  
-- [ ] Cursor → **Settings → GitHub / Account** → reconnecter ; autoriser l’app Cursor sur `Hamza-Alami/neuroequilibre` (ou All)  
-- [ ] **Chemin le plus simple** : `git clone` HTTPS/SSH → **File → Open Folder** dans Cursor (Agent local, sans worker Cloud / « Project from GitHub »)  
+### B. Ami (collaborateur)
 
-Le déploiement live ne change pas : push sur `main` → Vercel (même projet).
+- [ ] Accepter l’invite ([notifications](https://github.com/notifications) / e-mail)  
+- [ ] Confirmer clone + push sur https://github.com/Hamza-Alami/neuroequilibre  
+- [ ] Sur **son** compte : [installations](https://github.com/settings/installations) → **Cursor** → préférer **All repositories** (ou repos collaborés)  
+- [ ] Cursor → **Settings → GitHub / Account** → reconnecter ; accepter auth pending  
+- [ ] Réessayer *Project from GitHub* **après** l’étape A côté Hamza  
+
+### C. Contournement (fortement recommandé)
+
+- [ ] `git clone` → Cursor **File → Open Folder** — Agent local OK sans Cloud Project  
+- [ ] `git push` sur `main` → deploy Vercel de Hamza (inchangé)  
 
 Voir aussi [`ONBOARDING.md`](./ONBOARDING.md) §3 (Cursor + GitHub).
 
