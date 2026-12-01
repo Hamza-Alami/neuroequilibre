@@ -131,6 +131,9 @@ export function LoginForm() {
           <p className="mt-6 text-[12px] leading-relaxed text-ink-muted">
             Mot de passe oublié ? Demandez à l&apos;administrateur du centre de le réinitialiser.
           </p>
+          <p className="mt-8 border-t border-line pt-4 text-[11px] text-ink-muted">
+            Espace praticiens — Connexion sécurisée · NeuroÉquilibre Centre
+          </p>
         </div>
       </div>
     </div>
