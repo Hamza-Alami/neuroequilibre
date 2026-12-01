@@ -3,6 +3,9 @@
 Guide pour collaborer sur l’app (FR + EN).  
 _Handoff guide for editing the NeuroÉquilibre centre app._
 
+**Ami déjà set up (Windows + Cursor local)** → guide court : [`FRIEND_SETUP.md`](./FRIEND_SETUP.md)  
+**Propriétaire — quoi envoyer en privé** → [`WHAT_TO_SEND.md`](./WHAT_TO_SEND.md)
+
 ---
 
 ## 1. Qu’est-ce que c’est ? / What is this?
@@ -249,6 +252,8 @@ Sur **Hobby**, Vercel ne collabore pas sur les repos privés : si ton push ne d�
 ---
 
 ## Quick start (checklist ami / friend’s checklist)
+
+Si le clone + `npm install` sont déjà faits (ex. `C:\Users\Fouad\neuroequilibre`) : suis plutôt [`FRIEND_SETUP.md`](./FRIEND_SETUP.md).
 
 1. Envoyer à Hamza : username / e-mail **GitHub** + e-mail **Supabase** (Vercel seulement si tu dois gérer le deploy).  
 2. Accepter les invitations GitHub + Supabase (et Vercel si proposée).  

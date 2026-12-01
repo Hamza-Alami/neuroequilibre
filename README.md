@@ -68,8 +68,10 @@ npm run lint
 
 Pour donner accès à un collaborateur (GitHub, Vercel, Supabase, setup local) :
 
-- Guide ami : [`docs/ONBOARDING.md`](docs/ONBOARDING.md)
+- **Setup ami (court, Windows + Cursor)** : [`docs/FRIEND_SETUP.md`](docs/FRIEND_SETUP.md)
+- Guide ami (détail) : [`docs/ONBOARDING.md`](docs/ONBOARDING.md)
 - Checklist propriétaire : [`docs/ACCESS_CHECKLIST.md`](docs/ACCESS_CHECKLIST.md)
+- À envoyer en privé (Hamza) : [`docs/WHAT_TO_SEND.md`](docs/WHAT_TO_SEND.md)
 
 ## Stack
 

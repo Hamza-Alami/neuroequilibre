@@ -207,5 +207,8 @@ Rappeler : copier `.env.local.example` → `.env.local` et coller ces valeurs. V
 
 ## Après les invites
 
-Envoie-lui le lien du guide :  
-https://github.com/Hamza-Alami/neuroequilibre/blob/main/docs/ONBOARDING.md
+Envoie-lui le setup court + la checklist privée :
+
+- https://github.com/Hamza-Alami/neuroequilibre/blob/main/docs/FRIEND_SETUP.md  
+- https://github.com/Hamza-Alami/neuroequilibre/blob/main/docs/ONBOARDING.md  
+- Checklist « quoi coller en privé » : [`WHAT_TO_SEND.md`](./WHAT_TO_SEND.md)
