@@ -151,6 +151,27 @@ export interface Pack {
 
 export type PaymentMethod = 'especes' | 'carte' | 'virement' | 'cheque' | 'autre';
 
+export type ChargePaymentMethod = 'caisse' | 'carte_bancaire' | 'application_bancaire';
+
+export interface Charge {
+  id: string;
+  spent_on: string;
+  label: string;
+  amount: number;
+  payment_method: ChargePaymentMethod;
+  category: string | null;
+  reference: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ChargeInput = Pick<
+  Charge,
+  'spent_on' | 'label' | 'amount' | 'payment_method' | 'category' | 'reference' | 'notes'
+>;
+
 export interface PackPayment {
   id: string;
   client_pack_id: string;

@@ -21,6 +21,7 @@ import {
   UserPlus,
   Users,
   UsersRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -43,6 +44,7 @@ const MAIN_NAV: NavItem[] = [
   { href: '/planning', label: 'Planning', icon: CalendarDays },
   { href: '/clients', label: 'Clients', icon: Users },
   { href: '/packs', label: 'Packs', icon: Package },
+  { href: '/charges', label: 'Charges', icon: Wallet },
   { href: '/messages', label: 'Messages groupés', icon: Megaphone },
   { href: '/etats', label: 'États', icon: ChartColumn },
 ];

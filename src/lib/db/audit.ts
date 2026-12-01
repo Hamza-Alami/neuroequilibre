@@ -28,6 +28,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   client_packs: 'Pack client',
   pack_payments: 'Règlement',
   invoices: 'Facture',
+  charges: 'Charge',
   message_templates: 'Modèle de message',
   centre_settings: 'Paramètres',
   assessments: 'Évaluation',

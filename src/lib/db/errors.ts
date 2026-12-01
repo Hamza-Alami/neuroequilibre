@@ -58,6 +58,14 @@ export function toAppError(error: unknown, context?: string): AppError {
       'permission'
     );
   }
+  if (e.code === 'PGRST205' || e.code === '42P01') {
+    if (context === 'charges') {
+      return new AppError(
+        'La table des charges n\u2019est pas encore créée. Exécutez la migration 005_charges.sql dans Supabase.',
+        'unknown'
+      );
+    }
+  }
   if (e.code === 'PGRST116') {
     return new AppError('Élément introuvable ou accès refusé.', 'permission');
   }
