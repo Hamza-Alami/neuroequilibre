@@ -1,6 +1,6 @@
 'use client';
 
-import { Cake, UserCheck, Wallet } from 'lucide-react';
+import { Cake, Receipt, Scale, UserCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,8 @@ const TABS = [
   { href: '/etats/anniversaires', label: 'Anniversaires', icon: Cake },
   { href: '/etats/statuts', label: 'Clients actifs / inactifs', icon: UserCheck },
   { href: '/etats/packs', label: 'Packs vendus', icon: Wallet },
+  { href: '/etats/charges', label: 'Charges', icon: Receipt },
+  { href: '/etats/balance', label: 'Balance', icon: Scale },
 ];
 
 export function ReportTabs() {
