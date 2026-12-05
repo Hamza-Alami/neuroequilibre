@@ -46,7 +46,7 @@ function emptyInput(): ClientInput {
     first_name: '',
     last_name: '',
     gender: null,
-    date_of_birth: '',
+    date_of_birth: null,
     city: '',
     country: 'Maroc',
     phone: '',
@@ -150,8 +150,9 @@ export function ClientForm({
     const e: Errors = {};
     if (!form.first_name.trim()) e.first_name = 'Le prénom est requis.';
     if (!form.last_name.trim()) e.last_name = 'Le nom est requis.';
-    if (!form.date_of_birth) e.date_of_birth = 'La date de naissance est requise.';
-    else if (form.date_of_birth > todayKey()) e.date_of_birth = 'La date de naissance ne peut pas être dans le futur.';
+    if (form.date_of_birth && form.date_of_birth > todayKey()) {
+      e.date_of_birth = 'La date de naissance ne peut pas être dans le futur.';
+    }
     if (!form.phone.trim()) e.phone = 'Le téléphone est requis.';
     else if (!/^[+\d][\d\s().-]{5,}$/.test(form.phone.trim())) e.phone = 'Numéro de téléphone invalide.';
     if (!form.gender) e.gender = 'Le genre est requis.';
@@ -185,6 +186,7 @@ export function ClientForm({
         ...form,
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
+        date_of_birth: form.date_of_birth?.trim() ? form.date_of_birth.trim() : null,
         email: form.email.trim().toLowerCase(),
         phone: form.phone.trim(),
         city: form.city.trim(),
@@ -209,12 +211,12 @@ export function ClientForm({
         <Field label="Nom" required error={errors.last_name}>
           <Input value={form.last_name} onChange={(e) => set('last_name', e.target.value)} error={errors.last_name} />
         </Field>
-        <Field label="Date de naissance" required error={errors.date_of_birth}>
+        <Field label="Date de naissance" error={errors.date_of_birth} hint="Facultatif — utile pour les anniversaires.">
           <Input
             type="date"
             max={todayKey()}
-            value={form.date_of_birth}
-            onChange={(e) => set('date_of_birth', e.target.value)}
+            value={form.date_of_birth ?? ''}
+            onChange={(e) => set('date_of_birth', e.target.value || null)}
             error={errors.date_of_birth}
           />
         </Field>

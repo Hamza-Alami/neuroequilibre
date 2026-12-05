@@ -183,7 +183,13 @@ export default function ClientsPage() {
                             {c.first_name} {c.last_name}
                           </span>
                           <span className="block truncate text-[12px] text-ink-muted">
-                            <span className="tabular font-medium text-gold-700">{c.code}</span> · {calculateAge(c.date_of_birth)} ans · {c.city}
+                            <span className="tabular font-medium text-gold-700">{c.code}</span>
+                            {(() => {
+                              const age = calculateAge(c.date_of_birth);
+                              return age != null ? ` · ${age} ans` : '';
+                            })()}
+                            {' · '}
+                            {c.city}
                           </span>
                         </span>
                       </Link>

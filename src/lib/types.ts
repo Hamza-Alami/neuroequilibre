@@ -103,7 +103,7 @@ export interface Client {
   first_name: string;
   last_name: string;
   gender: Gender | null;
-  date_of_birth: string;
+  date_of_birth: string | null;
   city: string;
   country: string;
   phone: string;

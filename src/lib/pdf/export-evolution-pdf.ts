@@ -92,11 +92,15 @@ export async function exportEvolutionPdf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(...PDF_COLORS.muted);
-  doc.text(
-    `${calculateAge(client.date_of_birth)} ans · Né(e) le ${formatDate(client.date_of_birth)} · ${client.city}, ${client.country}`,
-    14,
-    y
-  );
+  {
+    const age = calculateAge(client.date_of_birth);
+    const identityBits = [
+      age != null ? `${age} ans` : null,
+      client.date_of_birth ? `Né(e) le ${formatDate(client.date_of_birth)}` : null,
+      `${client.city}, ${client.country}`,
+    ].filter(Boolean);
+    doc.text(identityBits.join(' · '), 14, y);
+  }
   y += 4.5;
   doc.text([client.phone, client.email].filter(Boolean).join(' · '), 14, y);
   y += 10;

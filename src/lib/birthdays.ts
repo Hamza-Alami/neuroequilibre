@@ -17,7 +17,7 @@ const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
  * Clients ordered by their next birthday, starting from `today` and running through
  * the following twelve months. 29 February is celebrated on the 28th in non-leap years.
  */
-export function upcomingBirthdays<T extends { date_of_birth: string; last_name: string; first_name: string }>(
+export function upcomingBirthdays<T extends { date_of_birth: string | null; last_name: string; first_name: string }>(
   clients: T[],
   today: string
 ): BirthdayRow<T>[] {
@@ -25,7 +25,8 @@ export function upcomingBirthdays<T extends { date_of_birth: string; last_name: 
   const todayDate = new Date(ty, tm - 1, td);
 
   const rows = clients
-    .filter((c) => /^\d{4}-\d{2}-\d{2}/.test(c.date_of_birth))
+    // Sans date de naissance → exclus des anniversaires
+    .filter((c): c is T & { date_of_birth: string } => Boolean(c.date_of_birth && /^\d{4}-\d{2}-\d{2}/.test(c.date_of_birth)))
     .map((client) => {
       const [by, bm, bd] = client.date_of_birth.slice(0, 10).split('-').map(Number);
       const dayIn = (y: number) => (bm === 2 && bd === 29 && !isLeap(y) ? 28 : bd);

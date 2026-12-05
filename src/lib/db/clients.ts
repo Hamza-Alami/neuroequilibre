@@ -1,6 +1,25 @@
 import { getSupabase } from '@/lib/supabase/client';
+import { todayKey } from '@/lib/time';
 import type { Client, ClientInput } from '@/lib/types';
 import { unwrap } from './errors';
+
+/** Vide → NULL ; date future refusée (même règle que le formulaire). */
+function normalizeDateOfBirth(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() || null;
+  if (!trimmed) return null;
+  if (trimmed > todayKey()) {
+    throw new Error('La date de naissance ne peut pas être dans le futur.');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    throw new Error('Date de naissance invalide.');
+  }
+  return trimmed;
+}
+
+function withNormalizedDob<T extends Partial<ClientInput>>(input: T): T {
+  if (!('date_of_birth' in input)) return input;
+  return { ...input, date_of_birth: normalizeDateOfBirth(input.date_of_birth) };
+}
 
 export async function listClients(): Promise<Client[]> {
   const res = await getSupabase()
@@ -36,12 +55,14 @@ export async function getClient(id: string): Promise<Client | null> {
 }
 
 export async function createClient(input: ClientInput): Promise<Client> {
-  const res = await getSupabase().from('clients').insert(input).select('*').single();
+  const payload = withNormalizedDob(input);
+  const res = await getSupabase().from('clients').insert(payload).select('*').single();
   return unwrap(res) as Client;
 }
 
 export async function updateClient(id: string, input: Partial<ClientInput>): Promise<Client> {
-  const res = await getSupabase().from('clients').update(input).eq('id', id).select('*').single();
+  const payload = withNormalizedDob(input);
+  const res = await getSupabase().from('clients').update(payload).eq('id', id).select('*').single();
   return unwrap(res) as Client;
 }
 
