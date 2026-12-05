@@ -1,5 +1,6 @@
 import { getSupabase } from '@/lib/supabase/client';
 import type {
+  ConsultationStatus,
   Session,
   SessionInput,
   SessionStatus,
@@ -9,7 +10,7 @@ import type {
 import { unwrap } from './errors';
 
 const SESSION_SELECT =
-  '*, client:clients(id, first_name, last_name, phone), box:boxes(id, name, color, is_active), assessments(id)';
+  '*, client:clients(id, code, first_name, last_name, phone), box:boxes(id, name, color, is_active), assessments(id)';
 
 type RawSession = SessionWithRelations & { assessments?: { id: string }[] | { id: string } | null };
 
@@ -26,6 +27,18 @@ export async function listSessionsBetween(startIso: string, endIso: string): Pro
     .gte('starts_at', startIso)
     .lt('starts_at', endIso)
     .order('starts_at');
+  return (unwrap(res) as RawSession[]).map(normalize);
+}
+
+/** Toutes les consultations (actives, annulées, non honorées, réalisées non converties ou déjà converties). */
+export async function listConsultationsBetween(startIso: string, endIso: string): Promise<SessionWithRelations[]> {
+  const res = await getSupabase()
+    .from('sessions')
+    .select(SESSION_SELECT)
+    .not('consultation_status', 'is', null)
+    .gte('starts_at', startIso)
+    .lt('starts_at', endIso)
+    .order('starts_at', { ascending: false });
   return (unwrap(res) as RawSession[]).map(normalize);
 }
 
@@ -85,6 +98,18 @@ export async function updateSession(
 
 export async function setSessionStatus(id: string, status: SessionStatus) {
   return updateSession(id, { status });
+}
+
+export async function setConsultationStatus(
+  id: string,
+  consultationStatus: Exclude<ConsultationStatus, 'converted'>
+): Promise<Session> {
+  return updateSession(id, { consultation_status: consultationStatus });
+}
+
+export async function convertConsultationToSession(id: string): Promise<Session> {
+  const res = await getSupabase().rpc('convert_consultation_to_session', { p_session_id: id });
+  return unwrap(res) as Session;
 }
 
 export async function deleteSession(id: string) {

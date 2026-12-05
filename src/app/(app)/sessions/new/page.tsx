@@ -20,22 +20,32 @@ function BookingContent() {
   if (saved) {
     const box = boxById.get(saved.box_id);
     const day = dateKey(saved.starts_at);
+    const isConsult = saved.appointment_type === 'consultation';
     return (
       <Card className="mx-auto max-w-xl text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success">
           <CheckCircle2 className="h-6 w-6" />
         </div>
-        <h2 className="mt-4 text-[20px] font-semibold text-ink">Séance réservée</h2>
+        <h2 className="mt-4 text-[20px] font-semibold text-ink">
+          {isConsult ? 'Consultation réservée' : 'Séance réservée'}
+        </h2>
         <p className="mt-2 text-[14px] capitalize text-ink-soft">
           {formatCalendarDate(day, 'EEEE d MMMM yyyy')} à {formatTime(saved.starts_at)} · {box?.name}
         </p>
+        {isConsult && (
+          <p className="mt-2 text-[13px] text-ink-muted">
+            Enregistrée comme consultation initiale (non comptée dans les séances de neurofeedback).
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button variant="secondary" icon={UserRound} href={`/clients/${saved.client_id}`}>
             Fiche client
           </Button>
-          <Button variant="secondary" icon={ClipboardEdit} href={`/clients/${saved.client_id}/evaluation/${saved.id}`}>
-            Évaluation
-          </Button>
+          {!isConsult && (
+            <Button variant="secondary" icon={ClipboardEdit} href={`/clients/${saved.client_id}/evaluation/${saved.id}`}>
+              Évaluation
+            </Button>
+          )}
           <Button variant="secondary" icon={CalendarDays} href={`/planning?view=day&date=${day}`}>
             Voir le planning
           </Button>

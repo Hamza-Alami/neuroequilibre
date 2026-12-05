@@ -1,5 +1,12 @@
 export type Role = 'admin' | 'manager';
 export type SessionStatus = 'scheduled' | 'completed' | 'cancelled';
+export type AppointmentType = 'consultation' | 'session';
+export type ConsultationStatus =
+  | 'scheduled'
+  | 'cancelled'
+  | 'no_show'
+  | 'completed_not_converted'
+  | 'converted';
 export type DisplayStatus = 'upcoming' | 'past' | 'completed' | 'cancelled';
 export type KycFieldType = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox';
 
@@ -277,6 +284,10 @@ export interface Session {
   starts_at: string;
   duration_minutes: number;
   status: SessionStatus;
+  appointment_type: AppointmentType;
+  consultation_status: ConsultationStatus | null;
+  converted_at: string | null;
+  converted_by: string | null;
   session_number: number | null;
   gap_override: boolean;
   notes: string | null;
@@ -284,7 +295,7 @@ export interface Session {
 }
 
 export interface SessionWithRelations extends Session {
-  client: Pick<Client, 'id' | 'first_name' | 'last_name' | 'phone'> | null;
+  client: Pick<Client, 'id' | 'code' | 'first_name' | 'last_name' | 'phone'> | null;
   box: Pick<Box, 'id' | 'name' | 'color' | 'is_active'> | null;
   has_assessment?: boolean;
 }
@@ -294,6 +305,8 @@ export interface SessionInput {
   box_id: string;
   starts_at: string;
   duration_minutes: number;
+  appointment_type?: AppointmentType;
+  consultation_status?: ConsultationStatus | null;
   notes?: string | null;
   gap_override?: boolean;
 }

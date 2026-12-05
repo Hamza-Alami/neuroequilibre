@@ -2,7 +2,7 @@
 
 import { Lock } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
-import { displayStatus } from '@/lib/status';
+import { displayStatus, isConsultation, planningAppearance } from '@/lib/status';
 import { dayHours, formatTime, minutesOf, sessionEnd, timeKey, timeOfMinutes, todayKey, dateKey } from '@/lib/time';
 import type { Box, BoxBlock, CentreSettings, SessionWithRelations } from '@/lib/types';
 import { cn, fullName } from '@/lib/utils';
@@ -184,6 +184,8 @@ export function DayView({
 
                 {placed.map(({ session: s, top, height: h, lane, lanes }) => {
                   const status = displayStatus(s);
+                  const appearance = planningAppearance(s);
+                  const consult = isConsultation(s);
                   return (
                     <button
                       key={s.id}
@@ -194,25 +196,26 @@ export function DayView({
                       }}
                       className={cn(
                         'absolute overflow-hidden rounded-md border-l-[3px] px-2 py-1 text-left shadow-[0_1px_2px_rgba(21,35,58,0.08)] transition-shadow hover:z-10 hover:shadow-pop',
-                        status === 'cancelled' && 'opacity-55',
-                        status === 'past' && 'opacity-80'
+                        appearance.muted && 'opacity-70',
+                        !appearance.muted && status === 'past' && 'opacity-85'
                       )}
                       style={{
                         top: top + 1,
                         height: h - 2,
                         left: `calc(${(lane / lanes) * 100}% + 4px)`,
                         width: `calc(${100 / lanes}% - 8px)`,
-                        borderLeftColor: b.color,
-                        background: `color-mix(in srgb, ${b.color} 12%, white)`,
+                        borderLeftColor: appearance.accent,
+                        background: appearance.background,
                       }}
                     >
-                      <p className={cn('truncate text-[12px] font-semibold text-ink', status === 'cancelled' && 'line-through')}>
+                      <p className={cn('truncate text-[12px] font-semibold text-ink', appearance.strikethrough && 'line-through')}>
                         {fullName(s.client)}
                       </p>
-                      <p className="tabular truncate text-[11px] text-ink-soft">
+                      <p className={cn('tabular truncate text-[11px] text-ink-soft', appearance.strikethrough && 'line-through')}>
                         {formatTime(s.starts_at)} – {formatTime(sessionEnd(s.starts_at, s.duration_minutes))}
-                        {s.session_number ? ` · S${s.session_number}` : ''}
-                        {status === 'completed' ? ' · ✓' : status === 'cancelled' ? ' · annulée' : ''}
+                        {' · '}
+                        {appearance.label}
+                        {!consult && status === 'completed' ? ' · ✓' : ''}
                       </p>
                     </button>
                   );

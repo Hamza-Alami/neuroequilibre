@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { STATUS_LABELS } from '@/lib/status';
-import type { ClientStatus, DisplayStatus, Role } from '@/lib/types';
+import { CONSULTATION_STATUS_LABELS, STATUS_LABELS } from '@/lib/status';
+import type { ClientStatus, ConsultationStatus, DisplayStatus, Role } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type Tone = 'neutral' | 'navy' | 'gold' | 'success' | 'warning' | 'danger' | 'info';
@@ -51,6 +51,22 @@ export function StatusBadge({ status }: { status: DisplayStatus }) {
   return (
     <Badge tone={statusTone[status]} dot>
       {STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+const consultationTone: Record<ConsultationStatus, Tone> = {
+  scheduled: 'info',
+  completed_not_converted: 'navy',
+  cancelled: 'warning',
+  no_show: 'warning',
+  converted: 'success',
+};
+
+export function ConsultationBadge({ status }: { status: ConsultationStatus }) {
+  return (
+    <Badge tone={consultationTone[status]} dot>
+      {CONSULTATION_STATUS_LABELS[status]}
     </Badge>
   );
 }

@@ -25,6 +25,7 @@ export function toAppError(error: unknown, context?: string): AppError {
   if (e.hint === 'GAP_WARNING') return new AppError(message, 'gap');
   if (e.hint === 'PAYMENT_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'INVOICE_ERROR') return new AppError(message, 'conflict');
+  if (e.hint === 'CONSULTATION_ERROR') return new AppError(message, 'conflict');
 
   if (e.code === '23505') {
     if (message.includes('sessions_box_start_unique')) {

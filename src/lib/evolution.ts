@@ -16,7 +16,7 @@ interface EvolutionInput {
 
 export function computeClientEvolution({ sessions, assessments }: EvolutionInput): ClientEvolutionData {
   const active = sessions
-    .filter((s) => s.status !== 'cancelled')
+    .filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled')
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const sessionsById = new Map(active.map((s) => [s.id, s]));
   const numberOf = (s: Session) => s.session_number ?? active.indexOf(s) + 1;

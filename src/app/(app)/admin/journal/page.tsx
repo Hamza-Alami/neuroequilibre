@@ -17,7 +17,8 @@ const PAGE = 100;
 
 function actionTone(action: string) {
   if (['delete', 'cancel', 'deactivate'].includes(action)) return 'danger' as const;
-  if (['create', 'import', 'activate', 'restore'].includes(action)) return 'success' as const;
+  if (action === 'no_show') return 'warning' as const;
+  if (['create', 'import', 'activate', 'restore', 'convert'].includes(action)) return 'success' as const;
   if (action === 'complete') return 'info' as const;
   return 'neutral' as const;
 }

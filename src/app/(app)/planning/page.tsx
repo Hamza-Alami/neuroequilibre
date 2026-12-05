@@ -32,7 +32,7 @@ import { listSessionsBetween } from '@/lib/db/sessions';
 import { listBlocks } from '@/lib/db/settings';
 import { exportPlanningCsv, exportPlanningPdf } from '@/lib/export/planning';
 import { useAsync } from '@/lib/hooks';
-import { STATUS_LABELS, displayStatus } from '@/lib/status';
+import { STATUS_LABELS, displayStatus, isConsultation } from '@/lib/status';
 import {
   addDaysToKey,
   formatCalendarDate,
@@ -43,11 +43,12 @@ import {
   todayKey,
   utcBounds,
 } from '@/lib/time';
-import type { DisplayStatus, SessionWithRelations } from '@/lib/types';
+import type { AppointmentType, DisplayStatus, SessionWithRelations } from '@/lib/types';
 import { normalizeSearch } from '@/lib/utils';
 
 type View = 'day' | 'week' | 'month';
 type StatusFilter = 'all' | DisplayStatus;
+type TypeFilter = 'all' | AppointmentType;
 
 function shift(view: View, date: string, dir: 1 | -1) {
   if (view === 'day') return addDaysToKey(date, dir);
@@ -76,6 +77,7 @@ function PlanningContent() {
   const date = params.get('date') ?? todayKey();
   const boxFilter = params.get('box') ?? 'all';
   const statusFilter = (params.get('status') ?? 'all') as StatusFilter;
+  const typeFilter = (['consultation', 'session'].includes(params.get('type') ?? '') ? params.get('type') : 'all') as TypeFilter;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<SessionWithRelations | null>(null);
   const [slotAction, setSlotAction] = useState<{ boxId: string; time: string } | null>(null);
@@ -104,11 +106,13 @@ function PlanningContent() {
     const q = normalizeSearch(query);
     return allSessions.filter((s) => {
       if (boxFilter !== 'all' && s.box_id !== boxFilter) return false;
+      if (typeFilter === 'consultation' && !isConsultation(s)) return false;
+      if (typeFilter === 'session' && isConsultation(s)) return false;
       if (statusFilter !== 'all' && displayStatus(s) !== statusFilter) return false;
       if (q && !normalizeSearch(`${s.client?.first_name} ${s.client?.last_name}`).includes(q)) return false;
       return true;
     });
-  }, [allSessions, boxFilter, statusFilter, query]);
+  }, [allSessions, boxFilter, typeFilter, statusFilter, query]);
 
   const visibleBoxes = useMemo(() => {
     const withSessions = new Set(allSessions.map((s) => s.box_id));
@@ -118,10 +122,20 @@ function PlanningContent() {
   }, [boxes, allSessions, boxFilter]);
 
   const counts = useMemo(() => {
-    const base = allSessions.filter((s) => boxFilter === 'all' || s.box_id === boxFilter);
+    const base = allSessions.filter(
+      (s) =>
+        (boxFilter === 'all' || s.box_id === boxFilter) &&
+        (typeFilter === 'all' || (typeFilter === 'consultation' ? isConsultation(s) : !isConsultation(s)))
+    );
     const c: Record<StatusFilter, number> = { all: base.length, upcoming: 0, past: 0, completed: 0, cancelled: 0 };
     base.forEach((s) => c[displayStatus(s)]++);
     return c;
+  }, [allSessions, boxFilter, typeFilter]);
+
+  const typeCounts = useMemo(() => {
+    const base = allSessions.filter((s) => boxFilter === 'all' || s.box_id === boxFilter);
+    const consultations = base.filter(isConsultation).length;
+    return { all: base.length, consultation: consultations, session: base.length - consultations };
   }, [allSessions, boxFilter]);
 
   const label = periodLabel(view, from, to);
@@ -129,6 +143,7 @@ function PlanningContent() {
   async function doExport(kind: 'csv' | 'pdf') {
     const filters = [
       boxFilter !== 'all' ? `Box : ${boxes.find((b) => b.id === boxFilter)?.name}` : '',
+      typeFilter !== 'all' ? `Type : ${typeFilter === 'consultation' ? 'Consultations' : 'Séances'}` : '',
       statusFilter !== 'all' ? `Statut : ${STATUS_LABELS[statusFilter]}` : '',
       query ? `Recherche : ${query}` : '',
     ]
@@ -241,19 +256,46 @@ function PlanningContent() {
           </div>
         </div>
 
-        <div className="border-b border-line px-4 py-2.5">
-          <Segmented
-            size="sm"
-            value={statusFilter}
-            onChange={(v) => setParams({ status: v })}
-            options={[
-              { value: 'all', label: 'Toutes', count: counts.all },
-              { value: 'upcoming', label: 'À venir', count: counts.upcoming },
-              { value: 'past', label: 'Passées', count: counts.past },
-              { value: 'completed', label: 'Réalisées', count: counts.completed },
-              { value: 'cancelled', label: 'Annulées', count: counts.cancelled },
-            ]}
-          />
+        <div className="flex flex-col gap-2.5 border-b border-line px-4 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              size="sm"
+              value={typeFilter}
+              onChange={(v) => setParams({ type: v })}
+              options={[
+                { value: 'all', label: 'Tous RDV', count: typeCounts.all },
+                { value: 'consultation', label: 'Consultations', count: typeCounts.consultation },
+                { value: 'session', label: 'Séances', count: typeCounts.session },
+              ]}
+            />
+            <Segmented
+              size="sm"
+              value={statusFilter}
+              onChange={(v) => setParams({ status: v })}
+              options={[
+                { value: 'all', label: 'Tous statuts', count: counts.all },
+                { value: 'upcoming', label: 'À venir', count: counts.upcoming },
+                { value: 'past', label: 'Passées', count: counts.past },
+                { value: 'completed', label: 'Réalisées', count: counts.completed },
+                { value: 'cancelled', label: 'Annulées / abs.', count: counts.cancelled },
+              ]}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#2563EB]" /> Consultation
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#D97706]" /> Consultation annulée / non honorée
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#2F7A55]" /> Séance
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#2F7A55]/50" />
+              <span className="line-through">Séance annulée</span>
+            </span>
+          </div>
         </div>
 
         {data.error ? (

@@ -12,13 +12,19 @@ export async function listClients(): Promise<Client[]> {
 }
 
 export interface ClientWithStats extends Client {
-  sessions: { id: string; starts_at: string; status: string }[];
+  sessions: {
+    id: string;
+    starts_at: string;
+    status: string;
+    appointment_type: string;
+    consultation_status: string | null;
+  }[];
 }
 
 export async function listClientsWithStats(): Promise<ClientWithStats[]> {
   const res = await getSupabase()
     .from('clients')
-    .select('*, sessions(id, starts_at, status)')
+    .select('*, sessions(id, starts_at, status, appointment_type, consultation_status)')
     .order('last_name')
     .order('first_name');
   return unwrap(res) as ClientWithStats[];

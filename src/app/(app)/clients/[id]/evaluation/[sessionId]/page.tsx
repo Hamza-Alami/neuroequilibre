@@ -47,7 +47,11 @@ export default function EvaluationPage() {
         title={`Séance n°${session.session_number ?? '—'} · ${fullName(session.client)}`}
         description={`${fmt(session.starts_at, "EEEE d MMMM yyyy 'à' HH:mm")} · ${session.box?.name ?? ''}`}
       />
-      {session.status === 'cancelled' ? (
+      {session.appointment_type === 'consultation' ? (
+        <Alert tone="warning">
+          Ce rendez-vous est enregistré comme consultation : convertissez-la en séance avant de remplir une évaluation.
+        </Alert>
+      ) : session.status === 'cancelled' ? (
         <Alert tone="warning">Cette séance est annulée : l’évaluation n’est pas disponible.</Alert>
       ) : (
         <QuestionnaireForm

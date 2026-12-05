@@ -104,12 +104,17 @@ function ClientProfile() {
   const clientName = `${client.first_name} ${client.last_name}`;
   const sourceLabel = sources.find((s) => s.id === client.source_id)?.label ?? null;
   const now = new Date().toISOString();
-  const active = sessions.filter((s) => s.status !== 'cancelled');
+  const neuroActive = sessions.filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled');
   const upcoming = sessions.filter((s) => s.starts_at >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const past = sessions.filter((s) => s.starts_at < now).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   const nextSession = upcoming.find((s) => s.status !== 'cancelled');
-  const evaluated = sessions.filter((s) => s.has_assessment).length;
-  const pendingEvaluation = past.find((s) => s.status !== 'cancelled' && !s.has_assessment);
+  const evaluated = sessions.filter((s) => s.appointment_type !== 'consultation' && s.has_assessment).length;
+  const pendingEvaluation = past.find((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled' && !s.has_assessment);
+  const convertibleConsultation = sessions.find(
+    (s) =>
+      s.appointment_type === 'consultation' &&
+      (s.consultation_status === 'scheduled' || s.consultation_status === 'completed_not_converted')
+  );
   const currentPack = packs.find((p) => p.used_sessions < p.total_sessions) ?? null;
   const remainingToPay = packs.reduce((sum, p) => sum + p.remaining_amount, 0);
 
@@ -175,7 +180,7 @@ function ClientProfile() {
             <Button variant="secondary" icon={Trash2} title="Supprimer le client" onClick={() => setConfirmDelete(true)} className="text-danger hover:bg-danger-50" />
           )}
           <Button icon={CalendarPlus} href={`/sessions/new?client=${id}`}>
-            Réserver une séance
+            {neuroActive.length === 0 ? 'Réserver un rendez-vous' : 'Réserver une séance'}
           </Button>
         </div>
       </div>
@@ -183,9 +188,13 @@ function ClientProfile() {
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={CalendarClock}
-          label="Prochaine séance"
+          label="Prochain rendez-vous"
           value={<span className="text-[16px]">{nextSession ? fmt(nextSession.starts_at, "d MMM 'à' HH:mm") : '—'}</span>}
-          hint={nextSession ? nextSession.box?.name : `${active.length} séance${active.length > 1 ? 's' : ''} au total`}
+          hint={
+            nextSession
+              ? `${nextSession.appointment_type === 'consultation' ? 'Consultation' : 'Séance'} · ${nextSession.box?.name ?? ''}`
+              : `${neuroActive.length} séance${neuroActive.length > 1 ? 's' : ''} au total`
+          }
         />
         <StatCard
           icon={Package}
@@ -214,6 +223,22 @@ function ClientProfile() {
         />
       </div>
 
+      {convertibleConsultation && (
+        <Alert
+          tone="info"
+          className="mb-6"
+          title="Consultation initiale en attente de conversion"
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setSelected(convertibleConsultation)}>
+              Gérer / Convertir
+            </Button>
+          }
+        >
+          Consultation du {formatDate(convertibleConsultation.starts_at)} — vous pouvez la convertir en première séance
+          ou mettre à jour son statut.
+        </Alert>
+      )}
+
       {pendingEvaluation && (
         <Alert
           tone="warning"
@@ -233,7 +258,7 @@ function ClientProfile() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'sessions', label: 'Séances', count: sessions.length },
+          { value: 'sessions', label: 'Rendez-vous', count: sessions.length },
           { value: 'packs', label: 'Packs & règlements', count: packs.length },
           { value: 'evolution', label: 'Évolution', count: evolution.difficulties.length },
           { value: 'infos', label: 'Informations' },
@@ -246,8 +271,8 @@ function ClientProfile() {
             <Card>
               <EmptyState
                 icon={CalendarPlus}
-                title="Aucune séance"
-                description="Réservez la première séance de ce client."
+                title="Aucun rendez-vous"
+                description="Réservez la consultation initiale ou la première séance de ce client."
                 action={<Button icon={CalendarPlus} href={`/sessions/new?client=${id}`}>Réserver</Button>}
               />
             </Card>

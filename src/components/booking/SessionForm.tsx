@@ -10,7 +10,7 @@ import { Alert } from '@/components/ui/Feedback';
 import { Field, Input, Textarea } from '@/components/ui/Field';
 import { listClients } from '@/lib/db/clients';
 import { toAppError } from '@/lib/db/errors';
-import { checkSlot, createSession, listSessionsBetween, updateSession } from '@/lib/db/sessions';
+import { checkSlot, createSession, listClientSessions, listSessionsBetween, updateSession } from '@/lib/db/sessions';
 import { listBlocks } from '@/lib/db/settings';
 import { useAsync, useDebounced } from '@/lib/hooks';
 import { buildSlots, evaluateSlot } from '@/lib/slots';
@@ -26,7 +26,7 @@ import {
   toUtcIso,
   utcBounds,
 } from '@/lib/time';
-import type { Session, SessionWithRelations, SlotIssue } from '@/lib/types';
+import type { AppointmentType, Session, SessionWithRelations, SlotIssue } from '@/lib/types';
 import { cn, fullName } from '@/lib/utils';
 import { ClientPicker } from './ClientPicker';
 import { SlotGrid } from './SlotGrid';
@@ -89,8 +89,28 @@ export function SessionForm({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [gapDialog, setGapDialog] = useState<string[] | null>(null);
+  const [manualType, setManualType] = useState<{ clientId: string; type: AppointmentType } | null>(null);
 
   const clients = useAsync(() => (mode === 'create' ? listClients() : Promise.resolve([])), [mode]);
+  const clientHistory = useAsync(
+    () => (mode === 'create' && clientId ? listClientSessions(clientId) : Promise.resolve([])),
+    [mode, clientId]
+  );
+
+  const history = useMemo(() => clientHistory.data ?? [], [clientHistory.data]);
+  const hasNeuroSession = history.some((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled');
+  const hasCompletedConsultation = history.some(
+    (s) => s.appointment_type === 'consultation' && s.consultation_status === 'completed_not_converted'
+  );
+  const canChooseType = mode === 'create' && Boolean(clientId) && !clientHistory.loading && !hasNeuroSession && hasCompletedConsultation;
+  const autoAppointmentType: AppointmentType =
+    mode === 'edit'
+      ? (session?.appointment_type ?? 'session')
+      : hasNeuroSession
+        ? 'session'
+        : 'consultation';
+  const appointmentType: AppointmentType =
+    canChooseType && manualType?.clientId === clientId ? manualType.type : autoAppointmentType;
 
   const dayData = useAsync(async () => {
     const { start, end } = utcBounds(date, date);
@@ -188,6 +208,12 @@ export function SessionForm({
         duration_minutes: duration,
         notes: notes.trim() || null,
         gap_override: override,
+        ...(mode === 'create'
+          ? {
+              appointment_type: appointmentType,
+              consultation_status: appointmentType === 'consultation' ? ('scheduled' as const) : null,
+            }
+          : {}),
       };
       const saved = mode === 'create' ? await createSession(payload) : await updateSession(session!.id, payload);
       setGapDialog(null);
@@ -272,6 +298,16 @@ export function SessionForm({
     <dl className="space-y-3 text-[13px]">
       {[
         ['Client', client ? fullName(client) : '—'],
+        [
+          'Type',
+          !clientId
+            ? '—'
+            : mode === 'create' && clientHistory.loading
+              ? 'Vérification…'
+              : appointmentType === 'consultation'
+                ? 'Consultation (1re visite)'
+                : 'Séance de neurofeedback',
+        ],
         ['Box', box ? box.name : '—'],
         ['Date', date ? formatCalendarDate(date, 'EEEE d MMMM yyyy') : '—'],
         ['Horaire', time && end ? `${time} → ${formatTime(end)}` : '—'],
@@ -285,7 +321,12 @@ export function SessionForm({
     </dl>
   );
 
-  const submitLabel = mode === 'create' ? 'Confirmer la réservation' : 'Enregistrer les modifications';
+  const submitLabel =
+    mode === 'create'
+      ? appointmentType === 'consultation'
+        ? 'Confirmer la consultation'
+        : 'Confirmer la séance'
+      : 'Enregistrer les modifications';
 
   const body = (
     <div className="space-y-8">
@@ -298,13 +339,50 @@ export function SessionForm({
             onChange={setClientId}
             error={touched ? fieldErrors.client : undefined}
           />
+          {clientId && !clientHistory.loading && (
+            <div className="mt-3 space-y-2">
+              {appointmentType === 'consultation' ? (
+                <Alert tone="info">
+                  {history.length === 0
+                    ? 'Nouveau client : ce premier rendez-vous est enregistré en « Consultation » (non comptabilisée dans les séances de neurofeedback).'
+                    : 'Ce client n’a pas encore de séance de neurofeedback : ce rendez-vous est enregistré en « Consultation ».'}
+                </Alert>
+              ) : (
+                <Alert tone="success">
+                  Client suivi en neurofeedback : ce rendez-vous est enregistré directement comme « Séance ».
+                </Alert>
+              )}
+              {canChooseType && (
+                <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <span className="text-ink-muted">Nature du rendez-vous :</span>
+                  {(['consultation', 'session'] as AppointmentType[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setManualType({ clientId, type: t })}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-[12px] font-medium transition-colors',
+                        appointmentType === t ? 'border-navy bg-navy text-white' : 'border-line-strong text-ink-soft hover:bg-surface-muted'
+                      )}
+                    >
+                      {t === 'consultation' ? 'Consultation' : 'Séance de neurofeedback'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </Section>
       ) : (
         session?.client && (
           <div className="rounded-xl bg-surface-muted px-4 py-3 text-[14px]">
             <span className="text-ink-muted">Client : </span>
             <span className="font-medium text-ink">{fullName(session.client)}</span>
-            {session.session_number && <span className="text-ink-muted"> · Séance n°{session.session_number}</span>}
+            {session.appointment_type === 'consultation' ? (
+              <span className="text-ink-muted"> · Consultation</span>
+            ) : (
+              session.session_number && <span className="text-ink-muted"> · Séance n°{session.session_number}</span>
+            )}
           </div>
         )
       )}
@@ -517,7 +595,7 @@ export function SessionForm({
                 Annuler
               </Button>
             )}
-            <Button onClick={onSubmit} loading={saving} disabled={checking || errors.length > 0}>
+            <Button onClick={onSubmit} loading={saving} disabled={checking || errors.length > 0 || (mode === 'create' && Boolean(clientId) && clientHistory.loading)}>
               {submitLabel}
             </Button>
           </div>
@@ -541,7 +619,7 @@ export function SessionForm({
             size="lg"
             onClick={onSubmit}
             loading={saving}
-            disabled={checking || errors.length > 0}
+            disabled={checking || errors.length > 0 || (mode === 'create' && Boolean(clientId) && clientHistory.loading)}
             icon={gapWarnings.length ? AlertTriangle : CheckCircle2}
           >
             {submitLabel}

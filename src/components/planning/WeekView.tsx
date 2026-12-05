@@ -1,7 +1,7 @@
 'use client';
 
 import { Lock } from 'lucide-react';
-import { displayStatus } from '@/lib/status';
+import { planningAppearance } from '@/lib/status';
 import { addDaysToKey, dateKey, dayHours, formatCalendarDate, formatTime, todayKey } from '@/lib/time';
 import type { Box, BoxBlock, CentreSettings, SessionWithRelations } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -93,20 +93,23 @@ export function WeekView({
                         </div>
                       ))}
                       {cellSessions.map((s) => {
-                        const status = displayStatus(s);
+                        const appearance = planningAppearance(s);
                         return (
                           <button
                             key={s.id}
                             type="button"
                             onClick={() => onSelectSession(s)}
+                            title={appearance.label}
                             className={cn(
-                              'flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-[12px] hover:ring-1 hover:ring-navy/30',
-                              status === 'cancelled' && 'opacity-50'
+                              'flex w-full items-center gap-1.5 rounded border-l-2 px-1.5 py-1 text-left text-[12px] hover:ring-1 hover:ring-navy/30',
+                              appearance.muted && 'opacity-70'
                             )}
-                            style={{ background: `color-mix(in srgb, ${b.color} 12%, white)` }}
+                            style={{ borderLeftColor: appearance.accent, background: appearance.background }}
                           >
-                            <span className="tabular font-semibold text-ink">{formatTime(s.starts_at)}</span>
-                            <span className={cn('truncate text-ink-soft', status === 'cancelled' && 'line-through')}>
+                            <span className={cn('tabular font-semibold text-ink', appearance.strikethrough && 'line-through')}>
+                              {formatTime(s.starts_at)}
+                            </span>
+                            <span className={cn('truncate text-ink-soft', appearance.strikethrough && 'line-through')}>
                               {s.client ? `${s.client.first_name} ${s.client.last_name.charAt(0)}.` : '—'}
                             </span>
                           </button>

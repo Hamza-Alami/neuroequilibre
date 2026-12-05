@@ -40,7 +40,9 @@ export default function ClientsPage() {
     if (!data) return [];
     const now = new Date().toISOString();
     return data.clients.map((c) => {
-      const active = c.sessions.filter((s) => s.status !== 'cancelled').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+      const active = c.sessions
+        .filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled')
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
       return {
         client: c,
         status: data.statuses.get(c.id) ?? null,

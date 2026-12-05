@@ -101,7 +101,9 @@ export async function exportEvolutionPdf(
   doc.text([client.phone, client.email].filter(Boolean).join(' · '), 14, y);
   y += 10;
 
-  const active = sessions.filter((s) => s.status !== 'cancelled').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const active = sessions
+    .filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled')
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const total = evolution.difficulties.length;
   const improved = evolution.difficulties.filter((d) => d.improvement > 0).length;
   const avg = total ? evolution.difficulties.reduce((s, d) => s + d.improvement, 0) / total : 0;

@@ -1,9 +1,33 @@
-import { endOfMonth, endOfQuarter, endOfYear, format, startOfMonth, startOfQuarter, startOfYear, subMonths, subQuarters, subYears } from 'date-fns';
+import {
+  endOfMonth,
+  endOfQuarter,
+  endOfWeek,
+  endOfYear,
+  format,
+  startOfMonth,
+  startOfQuarter,
+  startOfWeek,
+  startOfYear,
+  subMonths,
+  subQuarters,
+  subYears,
+} from 'date-fns';
 import { formatCalendarDate } from '@/lib/time';
 
-export type PeriodPreset = 'this_month' | 'last_month' | 'this_quarter' | 'last_quarter' | 'this_year' | 'last_year' | 'custom';
+export type PeriodPreset =
+  | 'today'
+  | 'this_week'
+  | 'this_month'
+  | 'last_month'
+  | 'this_quarter'
+  | 'last_quarter'
+  | 'this_year'
+  | 'last_year'
+  | 'custom';
 
 export const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
+  { value: 'today', label: 'Aujourd’hui' },
+  { value: 'this_week', label: 'Cette semaine' },
   { value: 'this_month', label: 'Ce mois' },
   { value: 'last_month', label: 'Mois précédent' },
   { value: 'this_quarter', label: 'Ce trimestre' },
@@ -19,6 +43,13 @@ export function presetRange(preset: Exclude<PeriodPreset, 'custom'>, today: stri
   const [y, m, d] = today.split('-').map(Number);
   const base = new Date(y, m - 1, d);
   switch (preset) {
+    case 'today':
+      return { from: key(base), to: key(base) };
+    case 'this_week':
+      return {
+        from: key(startOfWeek(base, { weekStartsOn: 1 })),
+        to: key(endOfWeek(base, { weekStartsOn: 1 })),
+      };
     case 'this_month':
       return { from: key(startOfMonth(base)), to: key(endOfMonth(base)) };
     case 'last_month': {
