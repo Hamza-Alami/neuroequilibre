@@ -129,6 +129,7 @@ export function sessionEnd(startsAt: string, minutes: number) {
   return addMinutes(new Date(startsAt), minutes);
 }
 
-export function calculateAge(dateOfBirth: string) {
+export function calculateAge(dateOfBirth: string | null | undefined): number | null {
+  if (!dateOfBirth) return null;
   return differenceInYears(new Date(), new Date(dateOfBirth));
 }

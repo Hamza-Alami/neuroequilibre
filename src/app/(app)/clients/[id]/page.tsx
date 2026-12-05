@@ -102,6 +102,7 @@ function ClientProfile() {
   const { client, sessions, sections, packs, payments, invoices, status, sources } = data.data;
   const reload = () => data.reload({ silent: true });
   const clientName = `${client.first_name} ${client.last_name}`;
+  const clientAge = calculateAge(client.date_of_birth);
   const sourceLabel = sources.find((s) => s.id === client.source_id)?.label ?? null;
   const now = new Date().toISOString();
   const neuroActive = sessions.filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled');
@@ -152,8 +153,9 @@ function ClientProfile() {
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
               <span>
-                {client.gender ? `${GENDER_LABELS[client.gender]} · ` : ''}
-                {calculateAge(client.date_of_birth)} ans
+                {[client.gender ? GENDER_LABELS[client.gender] : null, clientAge != null ? `${clientAge} ans` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Phone className="h-3.5 w-3.5" /> {client.phone}
@@ -319,7 +321,10 @@ function ClientProfile() {
               <InfoRow label="Prénom" value={client.first_name} />
               <InfoRow label="Nom" value={client.last_name} />
               <InfoRow label="Genre" value={client.gender ? GENDER_LABELS[client.gender] : null} />
-              <InfoRow label="Date de naissance" value={`${formatDate(client.date_of_birth)} (${calculateAge(client.date_of_birth)} ans)`} />
+              <InfoRow
+                label="Date de naissance"
+                value={client.date_of_birth ? `${formatDate(client.date_of_birth)} (${clientAge} ans)` : null}
+              />
               <InfoRow label="Téléphone" value={client.phone} />
               <InfoRow label="Email" value={client.email} />
               <InfoRow label="Adresse" value={[client.address_line, client.postal_code, client.city].filter(Boolean).join(', ')} />
