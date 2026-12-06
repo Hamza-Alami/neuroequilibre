@@ -224,20 +224,48 @@ $$;
 
 -- -----------------------------------------------------------------------------
 -- Vue résumé : remaining_amount hors renonciations
+-- CREATE OR REPLACE VIEW refuse de renommer / réordonner des colonnes (42P16).
+-- Ne pas utiliser cp.* : les colonnes ADD COLUMN de client_packs se placeraient
+-- avant total_sessions et casseraient la vue existante.
+-- Ordre figé (002) puis nouvelles colonnes EN FIN uniquement.
 -- -----------------------------------------------------------------------------
 
 create or replace view public.client_pack_summary with (security_invoker = true) as
-select cp.*,
+select
+  -- Colonnes d’origine de client_packs (ordre 002 / vue actuelle)
+  cp.id,
+  cp.client_id,
+  cp.pack_id,
+  cp.pack_name,
+  cp.reference_price,
+  cp.session_count,
+  cp.offered_sessions,
+  cp.agreed_price,
+  cp.sold_on,
+  cp.notes,
+  cp.created_by,
+  cp.created_at,
+  cp.updated_at,
+  -- Colonnes calculées déjà présentes sur la vue
   u.total_sessions,
   u.booked_sessions,
   u.used_sessions,
   coalesce(pay.paid, 0)::numeric(12, 2) as paid_amount,
-  coalesce(w.waived, 0)::numeric(12, 2) as waived_amount,
   greatest(
     cp.agreed_price - coalesce(pay.paid, 0) - coalesce(w.waived, 0),
     0
   )::numeric(12, 2) as remaining_amount,
-  pay.last_paid_on
+  pay.last_paid_on,
+  -- Nouvelles colonnes (008) — uniquement en fin
+  coalesce(w.waived, 0)::numeric(12, 2) as waived_amount,
+  cp.transferred_out_sessions,
+  cp.forfeited_sessions,
+  cp.status,
+  cp.abandoned_at,
+  cp.abandoned_by,
+  cp.abandoned_reason,
+  cp.origin_client_pack_id,
+  cp.origin_transfer_id
 from public.client_packs cp
 left join public.client_pack_usage(now()) u on u.client_pack_id = cp.id
 left join (

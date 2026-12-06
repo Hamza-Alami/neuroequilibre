@@ -55,3 +55,21 @@ where pronamespace = 'public'::regnamespace
 ## Idempotence
 
 Le script utilise `if not exists` / `create or replace` / `drop … if exists` autant que possible ; relancer après succès partiel est en principe sûr, mais préférer un run unique sur dump propre.
+
+### Piège vue `client_pack_summary` (corrigé)
+
+`CREATE OR REPLACE VIEW` **ne peut pas** renommer ni réordonner des colonnes (`42P16`).  
+La vue liste explicitement les colonnes d’origine (ordre migration 002), met à jour l’expression de `remaining_amount`, puis **ajoute en fin** : `waived_amount`, `transferred_out_sessions`, `forfeited_sessions`, `status`, `abandoned_*`, `origin_*`.  
+Ne pas réintroduire `cp.*` dans cette vue.
+
+### Contrôles post-run (ordre des colonnes)
+
+```sql
+select ordinal_position, column_name
+from information_schema.columns
+where table_schema = 'public' and table_name = 'client_pack_summary'
+order by ordinal_position;
+-- Attendu (fin) : … paid_amount, remaining_amount, last_paid_on,
+--   waived_amount, transferred_out_sessions, forfeited_sessions, status,
+--   abandoned_at, abandoned_by, abandoned_reason, origin_client_pack_id, origin_transfer_id
+```
