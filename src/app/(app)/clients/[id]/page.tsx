@@ -33,7 +33,13 @@ import { deleteClient, getClient } from '@/lib/db/clients';
 import { errorMessage } from '@/lib/db/errors';
 import { listKycSections } from '@/lib/db/kyc';
 import { listClientInvoices } from '@/lib/db/invoices';
-import { listClientPacks, listPayments } from '@/lib/db/packs';
+import {
+  availableSessions,
+  listClientPacks,
+  listPackTransfersForClient,
+  listPayments,
+  listWaivers,
+} from '@/lib/db/packs';
 import { listClientSessions } from '@/lib/db/sessions';
 import { listSources } from '@/lib/db/sources';
 import { getClientStatus } from '@/lib/db/status';
@@ -84,8 +90,14 @@ function ClientProfile() {
       getClientStatus(id, todayKey()),
       listSources({ includeInactive: true }),
     ]);
-    const [payments, invoices] = await Promise.all([listPayments(packs.map((p) => p.id)), listClientInvoices(id)]);
-    return { client, sessions, assessments, sections, packs, payments, invoices, status, sources };
+    const packIds = packs.map((p) => p.id);
+    const [payments, invoices, waivers, transfers] = await Promise.all([
+      listPayments(packIds),
+      listClientInvoices(id),
+      listWaivers(packIds),
+      listPackTransfersForClient(id),
+    ]);
+    return { client, sessions, assessments, sections, packs, payments, invoices, waivers, transfers, status, sources };
   }, [id]);
 
   const evolution = useMemo(
@@ -99,7 +111,7 @@ function ClientProfile() {
     return <EmptyState title="Client introuvable" description="Cette fiche n’existe pas ou a été supprimée." action={<Button href="/clients">Retour aux clients</Button>} />;
   }
 
-  const { client, sessions, sections, packs, payments, invoices, status, sources } = data.data;
+  const { client, sessions, sections, packs, payments, invoices, waivers, transfers, status, sources } = data.data;
   const reload = () => data.reload({ silent: true });
   const clientName = `${client.first_name} ${client.last_name}`;
   const clientAge = calculateAge(client.date_of_birth);
@@ -116,7 +128,10 @@ function ClientProfile() {
       s.appointment_type === 'consultation' &&
       (s.consultation_status === 'scheduled' || s.consultation_status === 'completed_not_converted')
   );
-  const currentPack = packs.find((p) => p.used_sessions < p.total_sessions) ?? null;
+  const currentPack =
+    packs.find((p) => p.status !== 'abandoned' && availableSessions(p) > 0) ??
+    packs.find((p) => p.status !== 'abandoned' && p.used_sessions < p.total_sessions) ??
+    null;
   const remainingToPay = packs.reduce((sum, p) => sum + p.remaining_amount, 0);
 
   async function onDelete() {
@@ -204,10 +219,18 @@ function ClientProfile() {
           label="Pack en cours"
           value={
             <span className="text-[16px]">
-              {currentPack ? `${Math.max(currentPack.total_sessions - currentPack.used_sessions, 0)} séance(s) restante(s)` : '—'}
+              {currentPack ? `${availableSessions(currentPack)} séance(s) restante(s)` : '—'}
             </span>
           }
-          hint={currentPack ? currentPack.pack_name : packs.length ? 'Tous les packs sont terminés' : 'Aucun pack attribué'}
+          hint={
+            currentPack
+              ? currentPack.pack_name
+              : packs.some((p) => p.status === 'abandoned')
+                ? 'Packs abandonnés ou terminés'
+                : packs.length
+                  ? 'Tous les packs sont terminés'
+                  : 'Aucun pack attribué'
+          }
         />
         <StatCard
           icon={Package}
@@ -302,7 +325,15 @@ function ClientProfile() {
       )}
 
       {tab === 'packs' && (
-        <ClientPacksPanel client={client} packs={packs} payments={payments} invoices={invoices} onChanged={reload} />
+        <ClientPacksPanel
+          client={client}
+          packs={packs}
+          payments={payments}
+          invoices={invoices}
+          waivers={waivers}
+          transfers={transfers}
+          onChanged={reload}
+        />
       )}
 
       {tab === 'evolution' && <EvolutionPanel client={client} evolution={evolution} sessions={sessions} />}

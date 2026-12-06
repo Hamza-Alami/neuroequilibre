@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, Download, FileText, Gift, Package, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowRightLeft, Ban, Download, FileText, Gift, Package, Pencil, Plus, Trash2, UserX, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
 import { Badge } from '@/components/ui/Badge';
@@ -9,30 +9,36 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
-import { deleteClientPack, deletePayment, PAYMENT_METHODS } from '@/lib/db/packs';
+import { availableSessions, deleteClientPack, deletePayment, PAYMENT_METHODS } from '@/lib/db/packs';
 import { formatMoney } from '@/lib/money';
 import { exportInvoicePdf } from '@/lib/pdf/invoice-pdf';
 import { exportReceiptPdf } from '@/lib/pdf/receipt-pdf';
-import { formatCalendarDate } from '@/lib/time';
-import type { Client, ClientPack, Invoice, PackPayment } from '@/lib/types';
+import { formatCalendarDate, formatDate } from '@/lib/time';
+import type { Client, ClientPack, Invoice, PackPayment, PackSessionTransfer, PackWaiver } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { AbandonPackModal } from './AbandonPackModal';
 import { CancelInvoiceModal } from './CancelInvoiceModal';
 import { EditClientPackModal } from './EditClientPackModal';
 import { InvoiceModal } from './InvoiceModal';
 import { PaymentModal } from './PaymentModal';
 import { SellPackModal } from './SellPackModal';
+import { TransferSessionsModal } from './TransferSessionsModal';
 
 export function ClientPacksPanel({
   client,
   packs,
   payments,
   invoices,
+  waivers = [],
+  transfers = [],
   onChanged,
 }: {
   client: Client;
   packs: ClientPack[];
   payments: PackPayment[];
   invoices: Invoice[];
+  waivers?: PackWaiver[];
+  transfers?: PackSessionTransfer[];
   onChanged: () => void;
 }) {
   const { settings, isAdmin } = useApp();
@@ -41,6 +47,8 @@ export function ClientPacksPanel({
   const [selling, setSelling] = useState(false);
   const [paying, setPaying] = useState<ClientPack | null>(null);
   const [editing, setEditing] = useState<ClientPack | null>(null);
+  const [abandoning, setAbandoning] = useState<ClientPack | null>(null);
+  const [transferring, setTransferring] = useState<ClientPack | null>(null);
   const [toDelete, setToDelete] = useState<ClientPack | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<PackPayment | null>(null);
   const [invoicing, setInvoicing] = useState<ClientPack | null>(null);
@@ -69,8 +77,13 @@ export function ClientPacksPanel({
   }
 
   const totals = packs.reduce(
-    (acc, p) => ({ agreed: acc.agreed + p.agreed_price, paid: acc.paid + p.paid_amount, remaining: acc.remaining + p.remaining_amount }),
-    { agreed: 0, paid: 0, remaining: 0 }
+    (acc, p) => ({
+      agreed: acc.agreed + p.agreed_price,
+      paid: acc.paid + p.paid_amount,
+      waived: acc.waived + (p.waived_amount || 0),
+      remaining: acc.remaining + p.remaining_amount,
+    }),
+    { agreed: 0, paid: 0, waived: 0, remaining: 0 }
   );
 
   async function run(fn: () => Promise<void>, success: string) {
@@ -99,6 +112,11 @@ export function ClientPacksPanel({
             <span>
               Réglé <strong className="tabular text-success">{formatMoney(totals.paid, currency)}</strong>
             </span>
+            {totals.waived > 0 && (
+              <span>
+                Renoncé <strong className="tabular text-ink">{formatMoney(totals.waived, currency)}</strong>
+              </span>
+            )}
             <span>
               Reste à payer{' '}
               <strong className={cn('tabular', totals.remaining > 0 ? 'text-gold-700' : 'text-ink')}>
@@ -126,35 +144,82 @@ export function ClientPacksPanel({
       ) : (
         packs.map((p) => {
           const list = payments.filter((x) => x.client_pack_id === p.id);
+          const packWaivers = waivers.filter((w) => w.client_pack_id === p.id);
           const packInvoices = invoices.filter((inv) => inv.client_pack_id === p.id);
           const activeInvoice = packInvoices.find((inv) => inv.status === 'issued') ?? null;
-          const remainingSessions = Math.max(p.total_sessions - p.used_sessions, 0);
+          const remainingSessions = availableSessions(p);
           const usedPct = p.total_sessions ? Math.min(100, (p.used_sessions / p.total_sessions) * 100) : 0;
           const bookedPct = p.total_sessions ? Math.min(100, (p.booked_sessions / p.total_sessions) * 100) : 0;
           const paidPct = p.agreed_price ? Math.min(100, (p.paid_amount / p.agreed_price) * 100) : 100;
-          const finished = p.used_sessions >= p.total_sessions;
+          const abandoned = p.status === 'abandoned';
+          const finished = !abandoned && p.used_sessions >= p.total_sessions && remainingSessions === 0;
+          const outTransfers = transfers.filter((t) => t.from_client_pack_id === p.id);
+          const inTransfers = transfers.filter((t) => t.to_client_pack_id === p.id);
+          const canTransfer = !abandoned && remainingSessions > 0;
+          const canAbandon = isAdmin && !abandoned;
+
           return (
             <Card key={p.id} padded={false} className="overflow-hidden">
               <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-[15px] font-semibold text-ink">{p.pack_name}</h3>
-                    {finished ? <Badge>Terminé</Badge> : <Badge tone="success" dot>En cours</Badge>}
+                    {abandoned ? (
+                      <Badge tone="danger">Abandonné</Badge>
+                    ) : finished ? (
+                      <Badge>Terminé</Badge>
+                    ) : (
+                      <Badge tone="success" dot>
+                        En cours
+                      </Badge>
+                    )}
+                    {p.origin_transfer_id && <Badge tone="info">Reçu par transfert</Badge>}
                     {p.remaining_amount > 0 ? (
                       <Badge tone="warning">Impayé : {formatMoney(p.remaining_amount, currency)}</Badge>
                     ) : (
                       <Badge tone="success">Soldé</Badge>
+                    )}
+                    {(p.waived_amount || 0) > 0 && (
+                      <Badge tone="neutral">Renoncé : {formatMoney(p.waived_amount, currency)}</Badge>
                     )}
                   </div>
                   <p className="mt-1 text-[13px] text-ink-muted">
                     Vendu le {formatCalendarDate(p.sold_on)} · tarif de référence {formatMoney(p.reference_price, currency)}
                     {p.notes && <> · {p.notes}</>}
                   </p>
+                  {abandoned && p.abandoned_at && (
+                    <p className="mt-1 text-[12px] text-danger">
+                      Abandonné le {formatDate(p.abandoned_at)}
+                      {p.abandoned_reason ? ` · ${p.abandoned_reason}` : ''}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-1.5">
-                  <Button size="sm" variant="secondary" icon={Wallet} onClick={() => setPaying(p)} disabled={p.remaining_amount <= 0}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={Wallet}
+                    onClick={() => setPaying(p)}
+                    disabled={abandoned || p.remaining_amount <= 0}
+                  >
                     Règlement
                   </Button>
+                  {canTransfer && (
+                    <Button size="sm" variant="secondary" icon={ArrowRightLeft} onClick={() => setTransferring(p)}>
+                      Transférer
+                    </Button>
+                  )}
+                  {canAbandon && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={UserX}
+                      onClick={() => setAbandoning(p)}
+                      className="text-ink-muted hover:bg-danger-50 hover:text-danger"
+                    >
+                      Abandonner
+                    </Button>
+                  )}
                   {activeInvoice ? (
                     <Button
                       size="sm"
@@ -167,12 +232,16 @@ export function ClientPacksPanel({
                       {activeInvoice.number}
                     </Button>
                   ) : (
-                    <Button size="sm" variant="ghost" icon={FileText} onClick={() => setInvoicing(p)}>
-                      Établir une facture
-                    </Button>
+                    !abandoned && (
+                      <Button size="sm" variant="ghost" icon={FileText} onClick={() => setInvoicing(p)}>
+                        Établir une facture
+                      </Button>
+                    )
                   )}
-                  <Button size="sm" variant="ghost" icon={Pencil} title="Modifier" onClick={() => setEditing(p)} />
-                  {(isAdmin || list.length === 0) && !activeInvoice && (
+                  {!abandoned && (
+                    <Button size="sm" variant="ghost" icon={Pencil} title="Modifier" onClick={() => setEditing(p)} />
+                  )}
+                  {(isAdmin || list.length === 0) && !activeInvoice && !abandoned && packWaivers.length === 0 && (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -205,9 +274,16 @@ export function ClientPacksPanel({
                         + <Gift className="inline h-3 w-3" /> {p.offered_sessions} offerte{p.offered_sessions > 1 ? 's' : ''}
                       </span>
                     )}
+                    {p.transferred_out_sessions > 0 && (
+                      <> · {p.transferred_out_sessions} transférée{p.transferred_out_sessions > 1 ? 's' : ''}</>
+                    )}
+                    {p.forfeited_sessions > 0 && (
+                      <> · {p.forfeited_sessions} gelée{p.forfeited_sessions > 1 ? 's' : ''} (abandon)</>
+                    )}
                     {' · '}
                     {remainingSessions} restante{remainingSessions > 1 ? 's' : ''}
-                    {p.booked_sessions > p.used_sessions && ` (dont ${p.booked_sessions - p.used_sessions} déjà réservée${p.booked_sessions - p.used_sessions > 1 ? 's' : ''})`}
+                    {p.booked_sessions > p.used_sessions &&
+                      ` (dont ${p.booked_sessions - p.used_sessions} déjà réservée${p.booked_sessions - p.used_sessions > 1 ? 's' : ''})`}
                   </p>
                 </div>
                 <div>
@@ -225,6 +301,13 @@ export function ClientPacksPanel({
                     <strong className={cn('tabular', p.remaining_amount > 0 ? 'text-gold-700' : 'text-success')}>
                       {formatMoney(p.remaining_amount, currency)}
                     </strong>
+                    {(p.waived_amount || 0) > 0 && (
+                      <>
+                        {' '}
+                        · renoncé{' '}
+                        <strong className="tabular text-ink">{formatMoney(p.waived_amount, currency)}</strong>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -270,6 +353,48 @@ export function ClientPacksPanel({
                 </div>
               )}
 
+              {packWaivers.length > 0 && (
+                <div className="border-t border-line px-5 py-3">
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                    Renonciations (hors CA)
+                  </p>
+                  <ul className="divide-y divide-line">
+                    {packWaivers.map((w) => (
+                      <li key={w.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                        <span className="text-ink-soft">
+                          {formatCalendarDate(w.waived_on, 'dd/MM/yyyy')} · {w.reason}
+                        </span>
+                        <span className="tabular font-medium text-ink">{formatMoney(w.amount, currency)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {(outTransfers.length > 0 || inTransfers.length > 0) && (
+                <div className="border-t border-line px-5 py-3">
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Transferts</p>
+                  <ul className="divide-y divide-line">
+                    {outTransfers.map((t) => (
+                      <li key={t.id} className="py-2 text-[13px] text-ink-soft">
+                        <ArrowRightLeft className="mr-1.5 inline h-3.5 w-3.5 text-ink-muted" />
+                        {t.session_count} séance{t.session_count > 1 ? 's' : ''} transférée
+                        {t.session_count > 1 ? 's' : ''} le {formatCalendarDate(t.transferred_on, 'dd/MM/yyyy')}
+                        {t.note ? ` · ${t.note}` : ''}
+                      </li>
+                    ))}
+                    {inTransfers.map((t) => (
+                      <li key={t.id} className="py-2 text-[13px] text-ink-soft">
+                        <ArrowRightLeft className="mr-1.5 inline h-3.5 w-3.5 text-ink-muted" />
+                        {t.session_count} séance{t.session_count > 1 ? 's' : ''} reçue
+                        {t.session_count > 1 ? 's' : ''} le {formatCalendarDate(t.transferred_on, 'dd/MM/yyyy')}
+                        {t.note ? ` · ${t.note}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {packInvoices.length > 0 && (
                 <div className="border-t border-line px-5 py-3">
                   <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Factures</p>
@@ -307,6 +432,22 @@ export function ClientPacksPanel({
       <InvoiceModal pack={invoicing} client={client} onClose={() => setInvoicing(null)} onIssued={onChanged} />
       <CancelInvoiceModal invoice={invoiceToCancel} onClose={() => setInvoiceToCancel(null)} onCancelled={onChanged} />
       <EditClientPackModal pack={editing} onClose={() => setEditing(null)} onSaved={onChanged} />
+      <AbandonPackModal
+        pack={abandoning}
+        activeInvoice={
+          abandoning
+            ? invoices.find((inv) => inv.client_pack_id === abandoning.id && inv.status === 'issued') ?? null
+            : null
+        }
+        onClose={() => setAbandoning(null)}
+        onSaved={onChanged}
+      />
+      <TransferSessionsModal
+        pack={transferring}
+        holder={client}
+        onClose={() => setTransferring(null)}
+        onSaved={onChanged}
+      />
       <ConfirmDialog
         open={Boolean(toDelete)}
         title={`Supprimer le pack « ${toDelete?.pack_name ?? ''} » ?`}

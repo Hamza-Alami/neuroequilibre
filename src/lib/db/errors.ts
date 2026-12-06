@@ -26,6 +26,7 @@ export function toAppError(error: unknown, context?: string): AppError {
   if (e.hint === 'PAYMENT_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'INVOICE_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'CONSULTATION_ERROR') return new AppError(message, 'conflict');
+  if (e.hint === 'PACK_ERROR') return new AppError(message, 'conflict');
 
   if (e.code === '23505') {
     if (message.includes('sessions_box_start_unique')) {
@@ -63,6 +64,12 @@ export function toAppError(error: unknown, context?: string): AppError {
     if (context === 'charges') {
       return new AppError(
         'La table des charges n\u2019est pas encore créée. Exécutez la migration 005_charges.sql dans Supabase.',
+        'unknown'
+      );
+    }
+    if (context === 'pack_waivers' || context === 'pack_transfers') {
+      return new AppError(
+        'Les tables abandon/transfert de packs ne sont pas encore créées. Exécutez la migration 008_pack_abandon_transfer.sql dans Supabase.',
         'unknown'
       );
     }

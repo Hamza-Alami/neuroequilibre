@@ -1,5 +1,12 @@
 import { getSupabase } from '@/lib/supabase/client';
-import type { ClientPack, Pack, PackPayment, PaymentMethod } from '@/lib/types';
+import type {
+  ClientPack,
+  Pack,
+  PackPayment,
+  PackSessionTransfer,
+  PackWaiver,
+  PaymentMethod,
+} from '@/lib/types';
 import { unwrap } from './errors';
 
 export const PAYMENT_METHODS: Record<PaymentMethod, string> = {
@@ -25,15 +32,34 @@ function toClientPack(row: Record<string, unknown>): ClientPack {
     reference_price: num(row.reference_price),
     agreed_price: num(row.agreed_price),
     paid_amount: num(row.paid_amount),
+    waived_amount: num(row.waived_amount),
     remaining_amount: num(row.remaining_amount),
     total_sessions: num(row.total_sessions),
     booked_sessions: num(row.booked_sessions),
     used_sessions: num(row.used_sessions),
+    session_count: num(row.session_count),
+    offered_sessions: num(row.offered_sessions),
+    transferred_out_sessions: num(row.transferred_out_sessions),
+    forfeited_sessions: num(row.forfeited_sessions),
+    status: (row.status as ClientPack['status']) || 'active',
   };
 }
 
 function toPayment(row: Record<string, unknown>): PackPayment {
   return { ...(row as unknown as PackPayment), amount: num(row.amount) };
+}
+
+function toWaiver(row: Record<string, unknown>): PackWaiver {
+  return { ...(row as unknown as PackWaiver), amount: num(row.amount) };
+}
+
+function toTransfer(row: Record<string, unknown>): PackSessionTransfer {
+  return { ...(row as unknown as PackSessionTransfer), session_count: num(row.session_count) };
+}
+
+/** Séances encore attribuables (hors consommées / réservées). */
+export function availableSessions(pack: Pick<ClientPack, 'total_sessions' | 'booked_sessions'>) {
+  return Math.max(pack.total_sessions - pack.booked_sessions, 0);
 }
 
 // ---- Catalogue -------------------------------------------------------------
@@ -172,4 +198,63 @@ export async function deletePayment(id: string) {
   const res = await getSupabase().from('pack_payments').delete().eq('id', id).select('id');
   const rows = unwrap(res) as { id: string }[];
   if (!rows.length) throw new Error('Seul l’administrateur peut supprimer un règlement.');
+}
+
+// ---- Renonciations / abandons ----------------------------------------------
+
+export async function listWaivers(clientPackIds: string[]): Promise<PackWaiver[]> {
+  if (!clientPackIds.length) return [];
+  const res = await getSupabase()
+    .from('pack_waivers')
+    .select('*')
+    .in('client_pack_id', clientPackIds)
+    .order('waived_on')
+    .order('created_at');
+  if (res.error && (res.error.code === 'PGRST205' || res.error.code === '42P01')) return [];
+  return (unwrap(res, 'pack_waivers') as Record<string, unknown>[]).map(toWaiver);
+}
+
+export async function abandonClientPack(input: {
+  clientPackId: string;
+  waivedAmount: number;
+  reason: string;
+  waivedOn: string;
+}) {
+  const res = await getSupabase().rpc('abandon_client_pack', {
+    p_client_pack_id: input.clientPackId,
+    p_waived_amount: input.waivedAmount,
+    p_reason: input.reason,
+    p_waived_on: input.waivedOn,
+  });
+  return unwrap(res, 'pack_waivers') as string;
+}
+
+// ---- Transferts de séances -------------------------------------------------
+
+export async function listPackTransfersForClient(clientId: string): Promise<PackSessionTransfer[]> {
+  const res = await getSupabase()
+    .from('pack_session_transfers')
+    .select('*')
+    .or(`from_client_id.eq.${clientId},to_client_id.eq.${clientId}`)
+    .order('transferred_on', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (res.error && (res.error.code === 'PGRST205' || res.error.code === '42P01')) return [];
+  return (unwrap(res, 'pack_transfers') as Record<string, unknown>[]).map(toTransfer);
+}
+
+export async function transferPackSessions(input: {
+  fromClientPackId: string;
+  toClientId: string;
+  sessionCount: number;
+  transferredOn: string;
+  note: string;
+}) {
+  const res = await getSupabase().rpc('transfer_pack_sessions', {
+    p_from_client_pack_id: input.fromClientPackId,
+    p_to_client_id: input.toClientId,
+    p_session_count: input.sessionCount,
+    p_transferred_on: input.transferredOn,
+    p_note: input.note.trim() || null,
+  });
+  return unwrap(res, 'pack_transfers') as string;
 }

@@ -27,6 +27,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   packs: 'Pack',
   client_packs: 'Pack client',
   pack_payments: 'Règlement',
+  pack_waivers: 'Renonciation',
+  pack_session_transfers: 'Transfert de séances',
   invoices: 'Facture',
   charges: 'Charge',
   message_templates: 'Modèle de message',
@@ -50,4 +52,7 @@ export const ACTION_LABELS: Record<string, string> = {
   activate: 'Réactivation',
   password: 'Mot de passe',
   role: 'Changement de rôle',
+  abandon: 'Abandon',
+  waive: 'Renonciation',
+  transfer: 'Transfert',
 };
