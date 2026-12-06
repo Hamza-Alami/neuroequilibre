@@ -234,6 +234,8 @@ export interface Invoice {
   created_at: string;
 }
 
+export type ClientPackStatus = 'active' | 'abandoned';
+
 /** A pack sold to a client, with usage and balance computed by the database. */
 export interface ClientPack {
   id: string;
@@ -243,16 +245,49 @@ export interface ClientPack {
   reference_price: number;
   session_count: number;
   offered_sessions: number;
+  transferred_out_sessions: number;
+  forfeited_sessions: number;
   agreed_price: number;
   sold_on: string;
   notes: string | null;
+  status: ClientPackStatus;
+  abandoned_at: string | null;
+  abandoned_by: string | null;
+  abandoned_reason: string | null;
+  origin_client_pack_id: string | null;
+  origin_transfer_id: string | null;
   created_at: string;
   total_sessions: number;
   booked_sessions: number;
   used_sessions: number;
   paid_amount: number;
+  waived_amount: number;
   remaining_amount: number;
   last_paid_on: string | null;
+}
+
+/** Write-off recorded separately from pack_payments (does not affect collected revenue). */
+export interface PackWaiver {
+  id: string;
+  client_pack_id: string;
+  amount: number;
+  reason: string;
+  waived_on: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface PackSessionTransfer {
+  id: string;
+  from_client_pack_id: string;
+  to_client_pack_id: string;
+  from_client_id: string;
+  to_client_id: string;
+  session_count: number;
+  transferred_on: string;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
 }
 
 export type MessageKind = 'confirmation' | 'reminder' | 'birthday' | 'broadcast';

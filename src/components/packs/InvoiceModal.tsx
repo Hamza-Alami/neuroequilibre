@@ -53,8 +53,10 @@ export function InvoiceModal({
   }
 
   const rate = Number(settings.invoice_tva_rate) || 0;
-  const ttc = pack?.agreed_price ?? 0;
+  const waived = pack?.waived_amount ?? 0;
+  const ttc = Math.max((pack?.agreed_price ?? 0) - waived, 0);
   const ht = Math.round((ttc / (1 + rate / 100)) * 100) / 100;
+  const remaining = Math.max(ttc - (pack?.paid_amount ?? 0), 0);
   const legalMissing = !settings.legal_ice?.trim() || !settings.legal_address?.trim();
 
   async function submit() {
@@ -153,7 +155,15 @@ export function InvoiceModal({
               </>
             )}
             <Summary label="Déjà réglé" value={formatMoney(pack.paid_amount, currency)} />
+            {waived > 0 && <Summary label="Renoncé" value={formatMoney(waived, currency)} />}
+            <Summary label="Solde sur facture" value={formatMoney(remaining, currency)} />
           </div>
+        )}
+        {waived > 0 && (
+          <Alert tone="info">
+            Montant facturé = prix convenu ({formatMoney(pack?.agreed_price ?? 0, currency)}) moins renonciation (
+            {formatMoney(waived, currency)}). Une facture déjà émise avant l’abandon reste inchangée.
+          </Alert>
         )}
         <p className="text-[12px] leading-relaxed text-ink-muted">
           Le numéro est attribué automatiquement dans l’ordre chronologique. Une fois établie, la facture ne peut plus être modifiée :
