@@ -38,6 +38,17 @@ function afterAbandon(pack, waived) {
   };
 }
 
+/** Facture émise après renonciation : snapshot net (A1 = facture antérieure figée). */
+function invoiceAfterWaiver({ agreed_price, paid_amount, waived_amount }) {
+  const billed = Math.max(agreed_price - waived_amount, 0);
+  return {
+    total_ttc: billed,
+    paid_amount,
+    remaining: Math.max(billed - paid_amount, 0),
+    waived_amount,
+  };
+}
+
 // Exemple Fouad : pack 12, 2 consommées, transfert 4 → 6 dispo titulaire, 4 bénéficiaire
 const pack12 = { total_sessions: 12, booked_sessions: 2, used_sessions: 2 };
 const t = afterTransfer(pack12, 4);
@@ -70,4 +81,10 @@ try {
 }
 assert.equal(blocked, true);
 
-console.log('OK — dispo transfert (12−2→4) et abandon/renonciation (hors CA) cohérents.');
+// Facture après abandon : 6000 − 4000 renoncés → facturé 2000, solde 0
+const inv = invoiceAfterWaiver({ agreed_price: 6000, paid_amount: 2000, waived_amount: 4000 });
+assert.equal(inv.total_ttc, 2000);
+assert.equal(inv.remaining, 0);
+assert.equal(inv.paid_amount, 2000);
+
+console.log('OK — dispo transfert (12−2→4), abandon/renonciation (hors CA), facture nette post-waiver.');

@@ -3,7 +3,7 @@
 Cette migration ajoute l’**abandon de pack** (renonciation de solde) et le **transfert de séances** entre clients.
 
 > **Ne pas exécuter en production sans l’accord explicite de Fouad.**  
-> Décisions produit figées : **A1** (facture émise inchangée + avertissement UI) · **B2** (abandon = admin ; transfert = staff).
+> Décisions produit figées : **A1** (facture déjà émise inchangée + avertissement UI ; facture après renonciation = `agreed − waived`) · **B2** (abandon = admin ; transfert = staff).
 
 ## Résumé SQL
 
@@ -18,6 +18,7 @@ Fichier : `supabase/migrations/008_pack_abandon_transfer.sql`
 | `client_pack_usage` | Total effectif = séances − transferts sortants − gel abandon |
 | RPC `abandon_client_pack` | Admin ; écrit waiver + gèle le crédit restant |
 | RPC `transfer_pack_sessions` | Staff ; débite le titulaire + crée un pack bénéficiaire (prix 0) |
+| RPC `issue_invoice` | Montant facturé / snapshot = `agreed_price − waived` (solde = facturé − payé) |
 
 ## Étapes recommandées
 
@@ -46,7 +47,8 @@ where pronamespace = 'public'::regnamespace
 
 | Action | Qui | Effet |
 | --- | --- | --- |
-| Abandonner un pack | Admin | Séances restantes inutilisables ; montant renoncé hors impayés ; historique conservé ; facture émise **non** modifiée |
+| Abandonner un pack | Admin | Séances restantes inutilisables ; montant renoncé hors impayés ; historique conservé ; facture **déjà** émise **non** modifiée |
+| Établir une facture après renonciation | Staff | `total_ttc` / lignes / solde nets de `pack_waivers` ; détail mentionne la renonciation |
 | Transférer des séances | Staff | Crédit titulaire ↓ ; pack bénéficiaire (agreed_price = 0) ; paiement reste chez l’acheteur |
 | Impayés / États packs | — | Basés sur `remaining_amount` (déjà net de renonciations) |
 

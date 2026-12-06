@@ -232,11 +232,9 @@ export function ClientPacksPanel({
                       {activeInvoice.number}
                     </Button>
                   ) : (
-                    !abandoned && (
-                      <Button size="sm" variant="ghost" icon={FileText} onClick={() => setInvoicing(p)}>
-                        Établir une facture
-                      </Button>
-                    )
+                    <Button size="sm" variant="ghost" icon={FileText} onClick={() => setInvoicing(p)}>
+                      Établir une facture
+                    </Button>
                   )}
                   {!abandoned && (
                     <Button size="sm" variant="ghost" icon={Pencil} title="Modifier" onClick={() => setEditing(p)} />

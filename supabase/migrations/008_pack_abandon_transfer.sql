@@ -1,7 +1,8 @@
 -- =============================================================================
 -- 008 — Abandon de pack (renonciation) + transfert de séances
 -- Additive. Ne pas exécuter en production sans accord explicite.
--- Décisions produit : A1 (facture émise inchangée) · B2 (abandon=admin, transfert=staff)
+-- Décisions produit : A1 (facture déjà émise inchangée) · B2 (abandon=admin, transfert=staff)
+-- Facture émise APRÈS renonciation : montant = agreed_price − waived (snapshot net).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -615,6 +616,130 @@ create trigger audit_pack_waivers after insert or update or delete on public.pac
 drop trigger if exists audit_pack_session_transfers on public.pack_session_transfers;
 create trigger audit_pack_session_transfers after insert or update or delete on public.pack_session_transfers
   for each row execute function public.audit_trigger();
+
+-- -----------------------------------------------------------------------------
+-- Facture : montant net de renonciations (facture déjà émise reste figée — A1)
+-- -----------------------------------------------------------------------------
+
+create or replace function public.issue_invoice(
+  p_client_pack_id uuid,
+  p_issued_on date,
+  p_billed_name text,
+  p_billed_company text,
+  p_billed_ice text,
+  p_billed_address text,
+  p_notes text
+)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_cp public.client_packs%rowtype;
+  v_client public.clients%rowtype;
+  v_s public.centre_settings%rowtype;
+  v_today date;
+  v_date date;
+  v_last date;
+  v_existing text;
+  v_rate numeric;
+  v_ht numeric;
+  v_paid numeric;
+  v_waived numeric;
+  v_billed numeric;
+  v_payments jsonb;
+  v_label text;
+  v_detail text;
+  v_id uuid;
+begin
+  if not public.is_staff() then
+    raise exception using errcode = '42501', message = 'Accès refusé.';
+  end if;
+
+  select * into v_cp from public.client_packs where id = p_client_pack_id for update;
+  if not found then
+    raise exception using errcode = 'P0001', hint = 'INVOICE_ERROR', message = 'Pack introuvable.';
+  end if;
+  select * into v_client from public.clients where id = v_cp.client_id;
+  select * into v_s from public.centre_settings where id = 1;
+
+  v_today := (now() at time zone v_s.timezone)::date;
+  v_date := coalesce(p_issued_on, v_today);
+  if v_date > v_today then
+    raise exception using errcode = 'P0001', hint = 'INVOICE_ERROR',
+      message = 'La date de la facture ne peut pas être dans le futur.';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('public.invoices'));
+  select max(issued_on) into v_last from public.invoices;
+  if v_last is not null and v_date < v_last then
+    raise exception using errcode = 'P0001', hint = 'INVOICE_ERROR',
+      message = format('La date ne peut pas être antérieure à celle de la dernière facture émise (%s).', to_char(v_last, 'DD/MM/YYYY'));
+  end if;
+
+  select number into v_existing from public.invoices where client_pack_id = v_cp.id and status = 'issued';
+  if v_existing is not null then
+    raise exception using errcode = 'P0001', hint = 'INVOICE_ERROR',
+      message = format('La facture %s a déjà été établie pour ce pack. Annulez-la pour en établir une nouvelle.', v_existing);
+  end if;
+
+  if coalesce(trim(p_billed_name), '') = '' then
+    raise exception using errcode = 'P0001', hint = 'INVOICE_ERROR', message = 'Indiquez le nom du client facturé.';
+  end if;
+
+  select coalesce(sum(amount), 0) into v_waived
+  from public.pack_waivers where client_pack_id = v_cp.id;
+  -- Montant facturé = prix convenu net de renonciations (solde clôturé hors CA).
+  v_billed := greatest(v_cp.agreed_price - v_waived, 0);
+
+  v_rate := coalesce(v_s.invoice_tva_rate, 0);
+  v_ht := round(v_billed / (1 + v_rate / 100), 2);
+
+  v_label := v_cp.pack_name;
+  v_detail := v_cp.session_count || ' séance' || case when v_cp.session_count > 1 then 's' else '' end || ' de neurofeedback'
+    || case when v_cp.offered_sessions > 0
+         then ' + ' || v_cp.offered_sessions || ' offerte' || case when v_cp.offered_sessions > 1 then 's' else '' end
+         else '' end
+    || case when v_waived > 0
+         then ' · renonciation ' || public.money_text(v_waived)
+         else '' end;
+
+  select coalesce(sum(amount), 0),
+         coalesce(jsonb_agg(jsonb_build_object(
+           'receipt_number', receipt_number, 'paid_on', paid_on, 'amount', amount, 'method', method)
+           order by paid_on, created_at), '[]'::jsonb)
+  into v_paid, v_payments
+  from public.pack_payments
+  where client_pack_id = v_cp.id and paid_on <= v_date;
+
+  insert into public.invoices (
+    number, client_pack_id, client_id, client_code, issued_on, seller,
+    billed_name, billed_company, billed_ice, billed_address,
+    lines, total_ht, tva_rate, tva_amount, total_ttc, paid_amount, payments, currency, notes
+  ) values (
+    '', v_cp.id, v_cp.client_id, coalesce(v_client.code, ''), v_date,
+    jsonb_build_object(
+      'name', coalesce(nullif(trim(v_s.legal_name), ''), v_s.centre_name),
+      'centre_name', v_s.centre_name,
+      'address', v_s.legal_address, 'phone', v_s.legal_phone, 'email', v_s.legal_email,
+      'ice', v_s.legal_ice, 'if', v_s.legal_if, 'rc', v_s.legal_rc,
+      'patente', v_s.legal_patente, 'cnss', v_s.legal_cnss,
+      'tva_mention', v_s.invoice_tva_mention, 'footer', v_s.invoice_footer),
+    trim(p_billed_name), nullif(trim(p_billed_company), ''), nullif(trim(p_billed_ice), ''),
+    nullif(trim(p_billed_address), ''),
+    jsonb_build_array(jsonb_build_object(
+      'label', v_label, 'detail', v_detail, 'quantity', 1, 'amount', v_billed,
+      'reference_price', v_cp.reference_price,
+      'discount', greatest(v_cp.reference_price - v_billed, 0),
+      'waived_amount', v_waived,
+      'agreed_price', v_cp.agreed_price)),
+    v_ht, v_rate, v_billed - v_ht, v_billed, v_paid, v_payments,
+    coalesce(v_s.currency_label, ''), nullif(trim(p_notes), '')
+  )
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+revoke execute on function public.issue_invoice(uuid, date, text, text, text, text, text) from public, anon;
+grant execute on function public.issue_invoice(uuid, date, text, text, text, text, text) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- RLS
