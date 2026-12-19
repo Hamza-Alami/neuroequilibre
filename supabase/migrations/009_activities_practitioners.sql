@@ -737,7 +737,12 @@ begin
         message = 'Une prestation sélectionnée est déjà réglée.';
     end if;
 
-    v_comp := public.ensure_session_compensation(v_sid);
+    -- Conserver la rémunération déjà calculée : un barème modifié ensuite
+    -- ne doit pas réécrire le montant au moment du règlement.
+    select * into v_comp from public.session_compensations where session_id = v_sid;
+    if not found then
+      v_comp := public.ensure_session_compensation(v_sid);
+    end if;
     if v_comp.session_id is null then
       raise exception using errcode = 'P0001', hint = 'SETTLEMENT_ERROR',
         message = 'Une prestation sélectionnée n''est pas réalisée.';
@@ -1043,10 +1048,18 @@ grant select (
   id, gender, last_name, first_name, phone, email, address, profession, specialties,
   qualifications, availability, started_on, ended_on, is_active, created_at, updated_at
 ) on public.practitioners to authenticated;
-grant select (admin_notes) on public.practitioners to authenticated;
--- admin_notes : PostgREST respectera le grant. Pour que seul l'admin lise admin_notes,
--- le grant colonne reste large ici ; l'UI gestionnaire n'interroge pas admin_notes.
--- Durcissement : admin_notes uniquement si is_admin, via vue. Conservé pour simplicité
--- car la fiche complète est une route admin.
+
+create or replace function public.practitioner_admin_notes(p_id uuid)
+returns text language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    raise exception using errcode = '42501', message = 'Réservé à l''administrateur.';
+  end if;
+  return (select admin_notes from public.practitioners where id = p_id);
+end;
+$$;
+
+revoke execute on function public.practitioner_admin_notes(uuid) from public, anon;
+grant execute on function public.practitioner_admin_notes(uuid) to authenticated;
 
 notify pgrst, 'reload schema';

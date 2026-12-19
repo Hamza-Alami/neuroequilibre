@@ -364,6 +364,7 @@ export interface Practitioner {
   is_active: boolean;
   admin_notes?: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface PractitionerRate {

@@ -20,9 +20,15 @@ export async function listPractitioners({ includeInactive = false } = {}): Promi
   return unwrap(await q, 'activities') as Practitioner[];
 }
 
-export async function getPractitioner(id: string): Promise<Practitioner | null> {
-  const res = await getSupabase().from('practitioners').select('*').eq('id', id).maybeSingle();
-  return unwrap(res, 'activities') as Practitioner | null;
+const PRACTITIONER_COLUMNS =
+  'id, gender, last_name, first_name, phone, email, address, profession, specialties, qualifications, availability, started_on, ended_on, is_active, created_at, updated_at';
+
+export async function getPractitioner(id: string, { withAdminNotes = false } = {}): Promise<Practitioner | null> {
+  const res = await getSupabase().from('practitioners').select(PRACTITIONER_COLUMNS).eq('id', id).maybeSingle();
+  const row = unwrap(res, 'activities') as Practitioner | null;
+  if (!row || !withAdminNotes) return row;
+  const notes = await getSupabase().rpc('practitioner_admin_notes', { p_id: id });
+  return { ...row, admin_notes: (unwrap(notes, 'activities') as string | null) ?? null };
 }
 
 export type PractitionerInput = Omit<Practitioner, 'id' | 'created_at' | 'admin_notes'> & { admin_notes?: string | null };
@@ -247,11 +253,43 @@ export async function listClientRefs(clientId: string) {
   }>;
 }
 
-export async function listPractitionerSessions(practitionerId: string) {
+export type PractitionerSessionRow = {
+  id: string;
+  starts_at: string;
+  appointment_type: string;
+  status: string;
+  client: { first_name: string; last_name: string } | null;
+  activity: { name: string } | null;
+  subtype: { name: string } | null;
+};
+
+function oneRel<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+export async function listPractitionerSessions(practitionerId: string): Promise<PractitionerSessionRow[]> {
   const res = await getSupabase()
     .from('sessions')
-    .select('*, client:clients(id, code, first_name, last_name), activity:activities(name, kind), subtype:activity_subtypes(name)')
+    .select('id, starts_at, appointment_type, status, client:clients(first_name, last_name), activity:activities(name), subtype:activity_subtypes(name)')
     .eq('practitioner_id', practitionerId)
     .order('starts_at', { ascending: false });
-  return unwrap(res, 'activities');
+  const rows = unwrap(res, 'activities') as Array<{
+    id: string;
+    starts_at: string;
+    appointment_type: string;
+    status: string;
+    client: { first_name: string; last_name: string } | { first_name: string; last_name: string }[] | null;
+    activity: { name: string } | { name: string }[] | null;
+    subtype: { name: string } | { name: string }[] | null;
+  }>;
+  return rows.map((row) => ({
+    id: row.id,
+    starts_at: row.starts_at,
+    appointment_type: row.appointment_type,
+    status: row.status,
+    client: oneRel(row.client),
+    activity: oneRel(row.activity),
+    subtype: oneRel(row.subtype),
+  }));
 }

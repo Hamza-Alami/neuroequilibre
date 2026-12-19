@@ -19,6 +19,7 @@ import {
   getPractitioner,
   listCompensation,
   listDocuments,
+  listPractitionerSessions,
   listRates,
   listScopes,
   listSettlements,
@@ -32,7 +33,17 @@ import {
 import { useAsync } from '@/lib/hooks';
 import { formatMoney, parseAmount } from '@/lib/money';
 import { formatDate, todayKey } from '@/lib/time';
-import type { CompensationMode, DocumentKind, PayStatus, PrestationKind, SettlementMethod } from '@/lib/types';
+import type {
+  Activity,
+  ActivitySubtype,
+  CompensationMode,
+  DocumentKind,
+  PayStatus,
+  Practitioner,
+  PractitionerScope,
+  PrestationKind,
+  SettlementMethod,
+} from '@/lib/types';
 
 const PAY: Record<PayStatus, string> = {
   unassigned: 'En attente d’affectation',
@@ -56,13 +67,16 @@ export default function PractitionerDetailPage() {
   const [tab, setTab] = useState<'fiche' | 'finance' | 'docs'>('fiche');
 
   const data = useAsync(async () => {
-    const practitioner = await getPractitioner(id);
-    const [scopes, activities, subtypes] = await Promise.all([
+    const practitioner = await getPractitioner(id, { withAdminNotes: isAdmin });
+    const [scopes, activities, subtypes, history] = await Promise.all([
       listScopes(id),
       listActivities({ includeInactive: true }),
       listSubtypes(undefined, { includeInactive: true }),
+      listPractitionerSessions(id),
     ]);
-    if (!isAdmin) return { practitioner, scopes, activities, subtypes, rates: [], bank: null, docs: [], rows: [], settlements: [], clients: [] };
+    if (!isAdmin) {
+      return { practitioner, scopes, activities, subtypes, history, rates: [], bank: null, docs: [], rows: [], settlements: [], clients: [] };
+    }
     const [rates, bank, docs, rows, settlements, clients] = await Promise.all([
       listRates(id),
       getBank(id),
@@ -71,7 +85,7 @@ export default function PractitionerDetailPage() {
       listSettlements(id),
       listClients(),
     ]);
-    return { practitioner, scopes, activities, subtypes, rates, bank, docs, rows, settlements, clients };
+    return { practitioner, scopes, activities, subtypes, history, rates, bank, docs, rows, settlements, clients };
   }, [id, isAdmin]);
 
   const rows = useMemo(() => data.data?.rows ?? [], [data.data]);
@@ -123,92 +137,44 @@ export default function PractitionerDetailPage() {
       />
 
       {tab === 'fiche' && (
-        <Card className="mt-4 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Téléphone">
-              <Input defaultValue={p.phone ?? ''} disabled={!isAdmin} id="phone" />
-            </Field>
-            <Field label="E-mail">
-              <Input defaultValue={p.email ?? ''} disabled={!isAdmin} id="email" />
-            </Field>
-            <Field label="Profession">
-              <Input defaultValue={p.profession ?? ''} disabled={!isAdmin} id="profession" />
-            </Field>
-            <Field label="Spécialités">
-              <Input defaultValue={p.specialties ?? ''} disabled={!isAdmin} id="specialties" />
-            </Field>
-          </div>
-          <Field label="Diplômes et qualifications">
-            <Textarea defaultValue={p.qualifications ?? ''} disabled={!isAdmin} id="qualifications" />
-          </Field>
-          <Field label="Disponibilités">
-            <Textarea defaultValue={p.availability ?? ''} disabled={!isAdmin} id="availability" />
-          </Field>
-          <Field label="Adresse">
-            <Input defaultValue={p.address ?? ''} disabled={!isAdmin} id="address" />
-          </Field>
-          {isAdmin && (
-            <>
-              <Field label="Observations administratives">
-                <Textarea defaultValue={p.admin_notes ?? ''} id="admin_notes" />
-              </Field>
-              <p className="text-[13px] font-medium text-ink">Sous-activités exercées</p>
-              <div className="flex flex-wrap gap-2">
-                {(data.data?.subtypes ?? []).map((s) => {
-                  const checked = (data.data?.scopes ?? []).some((sc) => sc.subtype_id === s.id);
-                  return (
-                    <label key={s.id} className="flex items-center gap-1.5 text-[13px]">
-                      <input
-                        type="checkbox"
-                        defaultChecked={checked}
-                        data-subtype={s.id}
-                        data-activity={s.activity_id}
-                      />
-                      {s.name}
-                    </label>
-                  );
-                })}
-              </div>
-              <Button
-                onClick={async () => {
-                  try {
-                    const val = (idAttr: string) => (document.getElementById(idAttr) as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? '';
-                    await updatePractitioner(id, {
-                      phone: val('phone') || null,
-                      email: val('email') || null,
-                      profession: val('profession') || null,
-                      specialties: val('specialties') || null,
-                      qualifications: val('qualifications') || null,
-                      availability: val('availability') || null,
-                      address: val('address') || null,
-                      admin_notes: val('admin_notes') || null,
-                    });
-                    const boxes = [...document.querySelectorAll<HTMLInputElement>('input[data-subtype]')];
-                    await replaceScopes(
-                      id,
-                      boxes.filter((b) => b.checked).map((b) => ({ activity_id: b.dataset.activity!, subtype_id: b.dataset.subtype! }))
-                    );
-                    toast.success('Fiche enregistrée.');
-                    await data.reload({ silent: true });
-                  } catch (e) {
-                    toast.error(e);
-                  }
-                }}
-              >
-                Enregistrer
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  await updatePractitioner(id, { is_active: !p.is_active });
-                  await data.reload({ silent: true });
-                }}
-              >
-                {p.is_active ? 'Désactiver' : 'Réactiver'}
-              </Button>
-            </>
-          )}
-        </Card>
+        <div className="mt-4 space-y-4">
+          <PractitionerFiche
+            key={`${p.id}-${p.updated_at}-${p.is_active}`}
+            practitioner={p}
+            isAdmin={isAdmin}
+            activities={data.data?.activities ?? []}
+            subtypes={data.data?.subtypes ?? []}
+            scopes={data.data?.scopes ?? []}
+            bank={data.data?.bank ?? null}
+            onSaved={async () => {
+              toast.success('Fiche enregistrée.');
+              await data.reload({ silent: true });
+            }}
+            onError={(e) => toast.error(e)}
+          />
+          <Card>
+            <h2 className="mb-3 text-[15px] font-semibold">Historique des consultations et séances</h2>
+            {(data.data?.history ?? []).length === 0 ? (
+              <p className="text-[13px] text-ink-muted">Aucun rendez-vous affecté.</p>
+            ) : (
+              <ul className="divide-y divide-line text-[13px]">
+                {(data.data?.history ?? []).map((s) => (
+                  <li key={s.id} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span>
+                      {formatDate(s.starts_at)} · {s.client ? `${s.client.first_name} ${s.client.last_name}` : 'Client'}
+                    </span>
+                    <span className="text-ink-muted">
+                      {s.appointment_type === 'consultation' ? 'Consultation' : 'Séance'}
+                      {s.activity?.name ? ` · ${s.activity.name}` : ''}
+                      {s.subtype?.name ? ` · ${s.subtype.name}` : ''}
+                      {s.status === 'cancelled' ? ' · Annulé' : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       )}
 
       {tab === 'finance' && isAdmin && (
@@ -340,7 +306,7 @@ export default function PractitionerDetailPage() {
           <div className="flex flex-wrap gap-2">
             {(['cv', 'diploma', 'certificate', 'contract'] as DocumentKind[]).map((kind) => (
               <label key={kind} className="text-[12px] text-ink-muted">
-                {kind}
+                {DOC_LABELS[kind]}
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
@@ -359,7 +325,7 @@ export default function PractitionerDetailPage() {
             {(data.data?.docs ?? []).map((d) => (
               <li key={d.id} className="flex items-center justify-between py-2 text-[13px]">
                 <span>
-                  {d.file_name} · {d.kind}
+                  {d.file_name} · {DOC_LABELS[d.kind]}
                 </span>
                 <Button
                   size="sm"
@@ -377,6 +343,213 @@ export default function PractitionerDetailPage() {
         </Card>
       )}
     </>
+  );
+}
+
+const DOC_LABELS: Record<DocumentKind, string> = {
+  cv: 'CV',
+  diploma: 'Diplôme',
+  certificate: 'Certificat de formation',
+  contract: 'Contrat de collaboration',
+  other: 'Autre document',
+};
+
+function emptyToNull(value: string) {
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function PractitionerFiche({
+  practitioner,
+  isAdmin,
+  activities,
+  subtypes,
+  scopes,
+  bank,
+  onSaved,
+  onError,
+}: {
+  practitioner: Practitioner;
+  isAdmin: boolean;
+  activities: Activity[];
+  subtypes: ActivitySubtype[];
+  scopes: PractitionerScope[];
+  bank: { bank_name: string | null; account_holder: string | null; rib: string | null } | null;
+  onSaved: () => Promise<void>;
+  onError: (e: unknown) => void;
+}) {
+  const [gender, setGender] = useState(practitioner.gender ?? '');
+  const [firstName, setFirstName] = useState(practitioner.first_name);
+  const [lastName, setLastName] = useState(practitioner.last_name);
+  const [phone, setPhone] = useState(practitioner.phone ?? '');
+  const [email, setEmail] = useState(practitioner.email ?? '');
+  const [address, setAddress] = useState(practitioner.address ?? '');
+  const [profession, setProfession] = useState(practitioner.profession ?? '');
+  const [specialties, setSpecialties] = useState(practitioner.specialties ?? '');
+  const [qualifications, setQualifications] = useState(practitioner.qualifications ?? '');
+  const [availability, setAvailability] = useState(practitioner.availability ?? '');
+  const [startedOn, setStartedOn] = useState(practitioner.started_on ?? '');
+  const [endedOn, setEndedOn] = useState(practitioner.ended_on ?? '');
+  const [active, setActive] = useState(practitioner.is_active);
+  const [adminNotes, setAdminNotes] = useState(practitioner.admin_notes ?? '');
+  const [selectedScopes, setSelectedScopes] = useState(() =>
+    scopes.map((s) => `${s.activity_id}:${s.subtype_id ?? ''}`)
+  );
+  const [bankName, setBankName] = useState(bank?.bank_name ?? '');
+  const [accountHolder, setAccountHolder] = useState(bank?.account_holder ?? '');
+  const [rib, setRib] = useState(bank?.rib ?? '');
+  const [saving, setSaving] = useState(false);
+
+  function toggleScope(key: string) {
+    setSelectedScopes((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+  }
+
+  async function save() {
+    if (!firstName.trim() || !lastName.trim()) {
+      onError(new Error('Le nom et le prénom sont obligatoires.'));
+      return;
+    }
+    setSaving(true);
+    try {
+      await updatePractitioner(practitioner.id, {
+        gender: gender === 'male' || gender === 'female' ? gender : null,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        phone: emptyToNull(phone),
+        email: emptyToNull(email),
+        address: emptyToNull(address),
+        profession: emptyToNull(profession),
+        specialties: emptyToNull(specialties),
+        qualifications: emptyToNull(qualifications),
+        availability: emptyToNull(availability),
+        started_on: emptyToNull(startedOn),
+        ended_on: emptyToNull(endedOn),
+        is_active: active,
+        admin_notes: emptyToNull(adminNotes),
+      });
+      await replaceScopes(
+        practitioner.id,
+        selectedScopes.map((key) => {
+          const [activity_id, subtype] = key.split(':');
+          return { activity_id, subtype_id: subtype || null };
+        })
+      );
+      await saveBank(practitioner.id, { bank_name: bankName, account_holder: accountHolder, rib });
+      await onSaved();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const nfActivities = activities.filter((a) => !a.requires_subtype);
+
+  return (
+    <Card className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Genre">
+          <Select value={gender} disabled={!isAdmin} onChange={(e) => setGender(e.target.value)}>
+            <option value="">Non renseigné</option>
+            <option value="female">Femme</option>
+            <option value="male">Homme</option>
+          </Select>
+        </Field>
+        <Field label="Statut">
+          <Select value={active ? 'active' : 'inactive'} disabled={!isAdmin} onChange={(e) => setActive(e.target.value === 'active')}>
+            <option value="active">Actif</option>
+            <option value="inactive">Inactif</option>
+          </Select>
+        </Field>
+        <Field label="Prénom">
+          <Input value={firstName} disabled={!isAdmin} onChange={(e) => setFirstName(e.target.value)} />
+        </Field>
+        <Field label="Nom">
+          <Input value={lastName} disabled={!isAdmin} onChange={(e) => setLastName(e.target.value)} />
+        </Field>
+        <Field label="Téléphone">
+          <Input value={phone} disabled={!isAdmin} onChange={(e) => setPhone(e.target.value)} />
+        </Field>
+        <Field label="Adresse e-mail">
+          <Input value={email} disabled={!isAdmin} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Profession">
+          <Input value={profession} disabled={!isAdmin} onChange={(e) => setProfession(e.target.value)} />
+        </Field>
+        <Field label="Spécialités">
+          <Input value={specialties} disabled={!isAdmin} onChange={(e) => setSpecialties(e.target.value)} />
+        </Field>
+        <Field label="Date de début de collaboration">
+          <Input type="date" value={startedOn} disabled={!isAdmin} onChange={(e) => setStartedOn(e.target.value)} />
+        </Field>
+        <Field label="Date de fin de collaboration">
+          <Input type="date" value={endedOn} disabled={!isAdmin} onChange={(e) => setEndedOn(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Adresse">
+        <Input value={address} disabled={!isAdmin} onChange={(e) => setAddress(e.target.value)} />
+      </Field>
+      <Field label="Diplômes et qualifications">
+        <Textarea value={qualifications} disabled={!isAdmin} onChange={(e) => setQualifications(e.target.value)} />
+      </Field>
+      <Field label="Disponibilités">
+        <Textarea value={availability} disabled={!isAdmin} onChange={(e) => setAvailability(e.target.value)} />
+      </Field>
+      {isAdmin && (
+        <Field label="Observations administratives">
+          <Textarea value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} />
+        </Field>
+      )}
+      <p className="text-[13px] font-medium text-ink">Activités et sous-activités exercées</p>
+      <div className="flex flex-wrap gap-2">
+        {nfActivities.map((a) => {
+          const key = `${a.id}:`;
+          return (
+            <label key={key} className="flex items-center gap-1.5 text-[13px]">
+              <input type="checkbox" disabled={!isAdmin} checked={selectedScopes.includes(key)} onChange={() => toggleScope(key)} />
+              {a.name}
+            </label>
+          );
+        })}
+        {subtypes.map((s) => {
+          const key = `${s.activity_id}:${s.id}`;
+          return (
+            <label key={s.id} className="flex items-center gap-1.5 text-[13px]">
+              <input type="checkbox" disabled={!isAdmin} checked={selectedScopes.includes(key)} onChange={() => toggleScope(key)} />
+              {s.name}
+            </label>
+          );
+        })}
+      </div>
+      {isAdmin && (
+        <>
+          <p className="text-[13px] font-medium text-ink">Coordonnées bancaires (facultatif)</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Input placeholder="Banque" value={bankName} onChange={(e) => setBankName(e.target.value)} />
+            <Input placeholder="Titulaire" value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} />
+            <Input placeholder="RIB" value={rib} onChange={(e) => setRib(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button loading={saving} onClick={save}>
+              Enregistrer
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await updatePractitioner(practitioner.id, { is_active: !practitioner.is_active });
+                  await onSaved();
+                } catch (e) {
+                  onError(e);
+                }
+              }}
+            >
+              {practitioner.is_active ? 'Désactiver' : 'Réactiver'}
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
   );
 }
 
