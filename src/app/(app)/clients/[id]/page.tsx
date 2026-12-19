@@ -40,6 +40,8 @@ import {
   listPayments,
   listWaivers,
 } from '@/lib/db/packs';
+import { listReportsForClient } from '@/lib/db/confidential-reports';
+import { listClientRefs } from '@/lib/db/practitioners';
 import { listClientSessions } from '@/lib/db/sessions';
 import { listSources } from '@/lib/db/sources';
 import { getClientStatus } from '@/lib/db/status';
@@ -91,14 +93,16 @@ function ClientProfile() {
       listSources({ includeInactive: true }),
     ]);
     const packIds = packs.map((p) => p.id);
-    const [payments, invoices, waivers, transfers] = await Promise.all([
+    const [payments, invoices, waivers, transfers, refs, reports] = await Promise.all([
       listPayments(packIds),
       listClientInvoices(id),
       listWaivers(packIds),
       listPackTransfersForClient(id),
+      listClientRefs(id).catch(() => []),
+      isAdmin ? listReportsForClient(id) : Promise.resolve([]),
     ]);
-    return { client, sessions, assessments, sections, packs, payments, invoices, waivers, transfers, status, sources };
-  }, [id]);
+    return { client, sessions, assessments, sections, packs, payments, invoices, waivers, transfers, status, sources, refs, reports };
+  }, [id, isAdmin]);
 
   const evolution = useMemo(
     () => (data.data ? computeClientEvolution({ sessions: data.data.sessions, assessments: data.data.assessments }) : null),
@@ -111,18 +115,18 @@ function ClientProfile() {
     return <EmptyState title="Client introuvable" description="Cette fiche n’existe pas ou a été supprimée." action={<Button href="/clients">Retour aux clients</Button>} />;
   }
 
-  const { client, sessions, sections, packs, payments, invoices, waivers, transfers, status, sources } = data.data;
+  const { client, sessions, sections, packs, payments, invoices, waivers, transfers, status, sources, refs, reports } = data.data;
   const reload = () => data.reload({ silent: true });
   const clientName = `${client.first_name} ${client.last_name}`;
   const clientAge = calculateAge(client.date_of_birth);
   const sourceLabel = sources.find((s) => s.id === client.source_id)?.label ?? null;
   const now = new Date().toISOString();
-  const neuroActive = sessions.filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled');
+  const neuroActive = sessions.filter((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled' && s.session_number != null);
   const upcoming = sessions.filter((s) => s.starts_at >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const past = sessions.filter((s) => s.starts_at < now).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   const nextSession = upcoming.find((s) => s.status !== 'cancelled');
-  const evaluated = sessions.filter((s) => s.appointment_type !== 'consultation' && s.has_assessment).length;
-  const pendingEvaluation = past.find((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled' && !s.has_assessment);
+  const evaluated = sessions.filter((s) => s.session_number != null && s.has_assessment).length;
+  const pendingEvaluation = past.find((s) => s.session_number != null && s.status !== 'cancelled' && !s.has_assessment);
   const convertibleConsultation = sessions.find(
     (s) =>
       s.appointment_type === 'consultation' &&
@@ -289,6 +293,23 @@ function ClientProfile() {
           { value: 'infos', label: 'Informations' },
         ]}
       />
+
+      {(refs.length > 0 || reports.length > 0) && (
+        <Card className="mb-6">
+          <h2 className="mb-2 text-[15px] font-semibold text-ink">Activités et intervenants</h2>
+          <ul className="space-y-1 text-[13px] text-ink-soft">
+            {refs.map((r) => (
+              <li key={r.id}>
+                {r.subtype?.name ?? r.activity?.name ?? 'Activité'} ·{' '}
+                {r.practitioner ? `${r.practitioner.first_name} ${r.practitioner.last_name}` : 'Intervenant non affecté'}
+              </li>
+            ))}
+          </ul>
+          {isAdmin && reports.length > 0 && (
+            <p className="mt-3 text-[12px] text-ink-muted">{reports.length} compte rendu(s) confidentiel(s) — ouvrir le rendez-vous pour les consulter.</p>
+          )}
+        </Card>
+      )}
 
       {tab === 'sessions' && (
         <div className="space-y-6">

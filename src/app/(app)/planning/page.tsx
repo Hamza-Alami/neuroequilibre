@@ -28,6 +28,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Segmented } from '@/components/ui/Segmented';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/db/errors';
+import { listActivities, listSubtypes } from '@/lib/db/activities';
+import { listPractitioners } from '@/lib/db/practitioners';
 import { listSessionsBetween } from '@/lib/db/sessions';
 import { listBlocks } from '@/lib/db/settings';
 import { exportPlanningCsv, exportPlanningPdf } from '@/lib/export/planning';
@@ -78,6 +80,17 @@ function PlanningContent() {
   const boxFilter = params.get('box') ?? 'all';
   const statusFilter = (params.get('status') ?? 'all') as StatusFilter;
   const typeFilter = (['consultation', 'session'].includes(params.get('type') ?? '') ? params.get('type') : 'all') as TypeFilter;
+  const activityFilter = params.get('activity') ?? 'all';
+  const subtypeFilter = params.get('subtype') ?? 'all';
+  const practitionerFilter = params.get('practitioner') ?? 'all';
+  const catalog = useAsync(async () => {
+    const [activities, subtypes, practitioners] = await Promise.all([
+      listActivities({ includeInactive: true }),
+      listSubtypes(undefined, { includeInactive: true }),
+      listPractitioners({ includeInactive: true }),
+    ]);
+    return { activities, subtypes, practitioners };
+  }, []);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<SessionWithRelations | null>(null);
   const [slotAction, setSlotAction] = useState<{ boxId: string; time: string } | null>(null);
@@ -108,11 +121,15 @@ function PlanningContent() {
       if (boxFilter !== 'all' && s.box_id !== boxFilter) return false;
       if (typeFilter === 'consultation' && !isConsultation(s)) return false;
       if (typeFilter === 'session' && isConsultation(s)) return false;
+      if (activityFilter !== 'all' && s.activity_id !== activityFilter) return false;
+      if (subtypeFilter !== 'all' && s.subtype_id !== subtypeFilter) return false;
+      if (practitionerFilter === 'none' && s.practitioner_id) return false;
+      if (practitionerFilter !== 'all' && practitionerFilter !== 'none' && s.practitioner_id !== practitionerFilter) return false;
       if (statusFilter !== 'all' && displayStatus(s) !== statusFilter) return false;
       if (q && !normalizeSearch(`${s.client?.first_name} ${s.client?.last_name}`).includes(q)) return false;
       return true;
     });
-  }, [allSessions, boxFilter, typeFilter, statusFilter, query]);
+  }, [allSessions, boxFilter, typeFilter, statusFilter, query, activityFilter, subtypeFilter, practitionerFilter]);
 
   const visibleBoxes = useMemo(() => {
     const withSessions = new Set(allSessions.map((s) => s.box_id));
@@ -282,14 +299,47 @@ function PlanningContent() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+            <Select value={activityFilter} onChange={(e) => setParams({ activity: e.target.value, subtype: null })} className="h-8 w-44 text-[13px]">
+              <option value="all">Toutes activités</option>
+              {(catalog.data?.activities ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+            <Select value={subtypeFilter} onChange={(e) => setParams({ subtype: e.target.value })} className="h-8 w-40 text-[13px]">
+              <option value="all">Sous-activités</option>
+              {(catalog.data?.subtypes ?? [])
+                .filter((s) => activityFilter === 'all' || s.activity_id === activityFilter)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </Select>
+            <Select value={practitionerFilter} onChange={(e) => setParams({ practitioner: e.target.value })} className="h-8 w-44 text-[13px]">
+              <option value="all">Tous intervenants</option>
+              <option value="none">Non affecté</option>
+              {(catalog.data?.practitioners ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.first_name} {p.last_name}
+                </option>
+              ))}
+            </Select>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#2563EB]" /> Consultation
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#2563EB]" /> Consultation NF
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#7C3AED]" /> Consultation accomp.
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#DB2777]" /> Séance accomp.
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#D97706]" /> Consultation annulée / non honorée
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#2F7A55]" /> Séance
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#2F7A55]" /> Séance NF
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#2F7A55]/50" />

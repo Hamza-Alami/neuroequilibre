@@ -20,6 +20,7 @@ import {
   SquareStack,
   UserPlus,
   Users,
+  UserRound,
   UsersRound,
   Wallet,
   X,
@@ -44,12 +45,14 @@ const MAIN_NAV: NavItem[] = [
   { href: '/planning', label: 'Planning', icon: CalendarDays },
   { href: '/clients', label: 'Clients', icon: Users },
   { href: '/packs', label: 'Packs', icon: Package },
+  { href: '/intervenants', label: 'Intervenants', icon: UserRound },
   { href: '/charges', label: 'Charges', icon: Wallet },
   { href: '/messages', label: 'Messages groupés', icon: Megaphone },
   { href: '/etats', label: 'États', icon: ChartColumn },
 ];
 
 const ADMIN_NAV: NavItem[] = [
+  { href: '/admin/activites', label: 'Activités', icon: ClipboardList },
   { href: '/admin/boxes', label: 'Boxes & blocages', icon: SquareStack },
   { href: '/admin/horaires', label: 'Horaires & séances', icon: Clock },
   { href: '/admin/questionnaire', label: 'Questionnaire', icon: ClipboardList },

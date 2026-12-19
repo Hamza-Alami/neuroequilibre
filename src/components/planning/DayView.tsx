@@ -215,6 +215,10 @@ export function DayView({
                         {formatTime(s.starts_at)} – {formatTime(sessionEnd(s.starts_at, s.duration_minutes))}
                         {' · '}
                         {appearance.label}
+                        {s.subtype?.name ? ` · ${s.subtype.name}` : ''}
+                        {s.activity?.kind && s.activity.kind !== 'neurofeedback'
+                          ? ` · ${s.practitioner ? `${s.practitioner.first_name} ${s.practitioner.last_name}` : 'Intervenant non affecté'}`
+                          : ''}
                         {!consult && status === 'completed' ? ' · ✓' : ''}
                       </p>
                     </button>

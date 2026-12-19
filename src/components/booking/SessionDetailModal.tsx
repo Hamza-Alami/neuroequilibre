@@ -38,6 +38,7 @@ import {
 import { dateKey, fmt, formatCalendarDate, formatTime, sessionEnd } from '@/lib/time';
 import type { SessionWithRelations } from '@/lib/types';
 import { fullName } from '@/lib/utils';
+import { AppointmentExtras } from './AppointmentExtras';
 import { SessionForm } from './SessionForm';
 
 type Pending =
@@ -80,7 +81,11 @@ export function SessionDetailModal({
   const status = displayStatus(session);
   const box = session.box ?? boxById.get(session.box_id) ?? null;
   const end = sessionEnd(session.starts_at, session.duration_minutes);
-  const canConvert = consult && (cStatus === 'scheduled' || cStatus === 'completed_not_converted');
+  const canConvert =
+    consult &&
+    session.activity?.kind !== 'accompagnement' &&
+    session.activity?.kind !== 'other' &&
+    (cStatus === 'scheduled' || cStatus === 'completed_not_converted');
   const consultActive = consult && cStatus !== 'cancelled' && cStatus !== 'no_show';
 
   async function run(action: () => Promise<unknown>, success: string) {
@@ -179,6 +184,8 @@ export function SessionDetailModal({
               </p>
             )}
 
+            <AppointmentExtras session={session} onChanged={onChanged} />
+
             {session.notes && (
               <div>
                 <p className="mb-1 text-[12px] font-medium text-ink-muted">Notes</p>
@@ -190,7 +197,7 @@ export function SessionDetailModal({
               <Button variant="secondary" size="sm" icon={UserRound} href={`/clients/${session.client_id}`}>
                 Fiche client
               </Button>
-              {!consult && session.status !== 'cancelled' && (
+              {!consult && session.status !== 'cancelled' && session.activity?.kind !== 'accompagnement' && session.activity?.kind !== 'other' && (
                 <Button
                   variant="subtle"
                   size="sm"

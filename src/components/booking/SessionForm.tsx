@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Alert } from '@/components/ui/Feedback';
-import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { listActivities, listSubtypes } from '@/lib/db/activities';
 import { listClients } from '@/lib/db/clients';
 import { toAppError } from '@/lib/db/errors';
+import { getClientRef, listPractitioners, saveClientRef } from '@/lib/db/practitioners';
 import { checkSlot, createSession, listClientSessions, listSessionsBetween, updateSession } from '@/lib/db/sessions';
 import { listBlocks } from '@/lib/db/settings';
 import { useAsync, useDebounced } from '@/lib/hooks';
@@ -26,7 +28,7 @@ import {
   toUtcIso,
   utcBounds,
 } from '@/lib/time';
-import type { AppointmentType, Session, SessionWithRelations, SlotIssue } from '@/lib/types';
+import type { Activity, ActivitySubtype, AppointmentType, Practitioner, Session, SessionWithRelations, SlotIssue } from '@/lib/types';
 import { cn, fullName } from '@/lib/utils';
 import { ClientPicker } from './ClientPicker';
 import { SlotGrid } from './SlotGrid';
@@ -90,6 +92,28 @@ export function SessionForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [gapDialog, setGapDialog] = useState<string[] | null>(null);
   const [manualType, setManualType] = useState<{ clientId: string; type: AppointmentType } | null>(null);
+  const [activityId, setActivityId] = useState<string | null>(session?.activity_id ?? null);
+  const [subtypeId, setSubtypeId] = useState<string | null>(session?.subtype_id ?? null);
+  const [practitionerId, setPractitionerId] = useState<string | null>(session?.practitioner_id ?? null);
+  const [clientPrice, setClientPrice] = useState(session?.client_price != null ? String(session.client_price) : '');
+  const [accompType, setAccompType] = useState<AppointmentType>(session?.appointment_type ?? 'consultation');
+
+  const catalog = useAsync(async () => {
+    const [activities, practitioners] = await Promise.all([
+      listActivities({ includeInactive: mode === 'edit' }),
+      listPractitioners({ includeInactive: mode === 'edit' }),
+    ]);
+    return { activities, practitioners };
+  }, [mode]);
+  const activities = useMemo(() => catalog.data?.activities ?? [], [catalog.data]);
+  const practitioners = catalog.data?.practitioners ?? [];
+  const resolvedActivityId = activityId ?? activities.find((a) => a.code === 'neurofeedback')?.id ?? activities[0]?.id ?? null;
+  const activity: Activity | undefined = activities.find((a) => a.id === resolvedActivityId);
+  const isNeuro = !activity || activity.kind === 'neurofeedback';
+  const subtypes = useAsync(
+    () => (activity?.requires_subtype ? listSubtypes(activity.id, { includeInactive: mode === 'edit' }) : Promise.resolve([] as ActivitySubtype[])),
+    [activity?.id, activity?.requires_subtype, mode]
+  );
 
   const clients = useAsync(() => (mode === 'create' ? listClients() : Promise.resolve([])), [mode]);
   const clientHistory = useAsync(
@@ -98,7 +122,9 @@ export function SessionForm({
   );
 
   const history = useMemo(() => clientHistory.data ?? [], [clientHistory.data]);
-  const hasNeuroSession = history.some((s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled');
+  const hasNeuroSession = history.some(
+    (s) => s.appointment_type !== 'consultation' && s.status !== 'cancelled' && s.activity?.kind !== 'accompagnement' && s.activity?.kind !== 'other'
+  );
   const hasCompletedConsultation = history.some(
     (s) => s.appointment_type === 'consultation' && s.consultation_status === 'completed_not_converted'
   );
@@ -109,8 +135,25 @@ export function SessionForm({
       : hasNeuroSession
         ? 'session'
         : 'consultation';
-  const appointmentType: AppointmentType =
-    canChooseType && manualType?.clientId === clientId ? manualType.type : autoAppointmentType;
+  const appointmentType: AppointmentType = !isNeuro
+    ? mode === 'edit'
+      ? (session?.appointment_type ?? accompType)
+      : accompType
+    : canChooseType && manualType?.clientId === clientId
+      ? manualType.type
+      : autoAppointmentType;
+
+  function applyActivityDefaults(next: Activity, type: AppointmentType) {
+    if (mode !== 'create') return;
+    setDuration(type === 'consultation' ? next.default_consultation_minutes : next.default_session_minutes);
+    if (type === 'consultation') {
+      setClientPrice(next.consultation_billable ? String(next.default_consultation_price) : '0');
+    } else if (next.default_session_price != null) {
+      setClientPrice(String(next.default_session_price));
+    } else {
+      setClientPrice('');
+    }
+  }
 
   const dayData = useAsync(async () => {
     const { start, end } = utcBounds(date, date);
@@ -188,6 +231,8 @@ export function SessionForm({
     date: !date ? 'Choisissez une date.' : date < today && !unchangedSlot ? 'La date ne peut pas être antérieure à aujourd’hui.' : undefined,
     time: !time ? 'Choisissez un horaire.' : undefined,
     duration: !duration || duration < 5 ? 'Durée invalide.' : undefined,
+    activity: !activity ? 'Sélectionnez une activité.' : undefined,
+    subtype: activity?.requires_subtype && !subtypeId ? 'Sélectionnez une sous-activité.' : undefined,
   };
   const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
 
@@ -208,6 +253,10 @@ export function SessionForm({
         duration_minutes: duration,
         notes: notes.trim() || null,
         gap_override: override,
+        activity_id: activity?.id,
+        subtype_id: activity?.requires_subtype ? subtypeId : null,
+        practitioner_id: practitionerId,
+        client_price: clientPrice.trim() === '' ? null : Number(clientPrice.replace(',', '.')),
         ...(mode === 'create'
           ? {
               appointment_type: appointmentType,
@@ -215,6 +264,9 @@ export function SessionForm({
             }
           : {}),
       };
+      if (clientId && activity?.requires_subtype && subtypeId && practitionerId) {
+        await saveClientRef(clientId, activity.id, subtypeId, practitionerId);
+      }
       const saved = mode === 'create' ? await createSession(payload) : await updateSession(session!.id, payload);
       setGapDialog(null);
       onSaved(saved);
@@ -305,8 +357,12 @@ export function SessionForm({
             : mode === 'create' && clientHistory.loading
               ? 'Vérification…'
               : appointmentType === 'consultation'
-                ? 'Consultation (1re visite)'
-                : 'Séance de neurofeedback',
+                ? isNeuro
+                  ? 'Consultation (1re visite)'
+                  : 'Consultation'
+                : isNeuro
+                  ? 'Séance de neurofeedback'
+                  : 'Séance',
         ],
         ['Box', box ? box.name : '—'],
         ['Date', date ? formatCalendarDate(date, 'EEEE d MMMM yyyy') : '—'],
@@ -339,7 +395,7 @@ export function SessionForm({
             onChange={setClientId}
             error={touched ? fieldErrors.client : undefined}
           />
-          {clientId && !clientHistory.loading && (
+          {clientId && !clientHistory.loading && isNeuro && (
             <div className="mt-3 space-y-2">
               {appointmentType === 'consultation' ? (
                 <Alert tone="info">
@@ -387,7 +443,101 @@ export function SessionForm({
         )
       )}
 
-      <Section step={mode === 'create' ? 2 : 1} title="Box">
+      <Section step={mode === 'create' ? 2 : 1} title="Activité">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Activité principale" error={touched ? fieldErrors.activity : undefined}>
+            <Select
+              value={activity?.id ?? ''}
+              onChange={(e) => {
+                const next = activities.find((a) => a.id === e.target.value);
+                setActivityId(e.target.value);
+                setSubtypeId(null);
+                setPractitionerId(null);
+                if (next) applyActivityDefaults(next, next.kind === 'neurofeedback' ? appointmentType : accompType);
+              }}
+            >
+              {activities.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {activity?.requires_subtype && (
+            <Field label="Sous-activité" error={touched ? fieldErrors.subtype : undefined}>
+              <Select
+                value={subtypeId ?? ''}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  setSubtypeId(next);
+                  if (clientId && activity && next) {
+                    getClientRef(clientId, activity.id, next)
+                      .then((ref) => {
+                        if (ref) setPractitionerId(ref);
+                      })
+                      .catch(() => undefined);
+                  }
+                }}
+              >
+                <option value="">Choisir…</option>
+                {(subtypes.data ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </div>
+        {!isNeuro && mode === 'create' && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(['consultation', 'session'] as AppointmentType[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setAccompType(t);
+                  if (activity) applyActivityDefaults(activity, t);
+                }}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-[12px] font-medium',
+                  appointmentType === t ? 'border-navy bg-navy text-white' : 'border-line-strong text-ink-soft'
+                )}
+              >
+                {t === 'consultation' ? 'Consultation' : 'Séance'}
+              </button>
+            ))}
+          </div>
+        )}
+        {!isNeuro && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Intervenant" hint="Facultatif. « Intervenant non affecté » si vide.">
+              <Select value={practitionerId ?? ''} onChange={(e) => setPractitionerId(e.target.value || null)}>
+                <option value="">Intervenant non affecté</option>
+                {practitioners
+                  .filter((p: Practitioner) => p.is_active || p.id === practitionerId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+            <Field
+              label={appointmentType === 'consultation' ? 'Tarif de consultation' : 'Tarif de séance (hors pack)'}
+              hint={
+                appointmentType === 'consultation'
+                  ? 'Modifiable pour ce rendez-vous uniquement. 0 DH possible.'
+                  : 'Utilisé si la séance n’est pas couverte par un pack.'
+              }
+            >
+              <Input value={clientPrice} onChange={(e) => setClientPrice(e.target.value)} inputMode="decimal" />
+            </Field>
+          </div>
+        )}
+      </Section>
+
+      <Section step={mode === 'create' ? 3 : 2} title="Box">
         {boxes.length === 0 ? (
           <Alert tone="warning">Aucun box actif. Un administrateur doit en activer un.</Alert>
         ) : (
@@ -420,7 +570,7 @@ export function SessionForm({
         {touched && fieldErrors.box && <p className="mt-1.5 text-[12px] text-danger">{fieldErrors.box}</p>}
       </Section>
 
-      <Section step={mode === 'create' ? 3 : 2} title="Date et durée">
+      <Section step={mode === 'create' ? 4 : 3} title="Date et durée">
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <Field error={touched ? fieldErrors.date : undefined}>
             <div className="flex items-center gap-1.5">
@@ -491,7 +641,7 @@ export function SessionForm({
       </Section>
 
       <Section
-        step={mode === 'create' ? 4 : 3}
+        step={mode === 'create' ? 5 : 4}
         title="Horaire"
         aside={
           boxId && hours ? (
@@ -549,7 +699,7 @@ export function SessionForm({
         )}
       </Section>
 
-      <Section step={mode === 'create' ? 5 : 4} title="Notes (facultatif)">
+      <Section step={mode === 'create' ? 6 : 5} title="Notes (facultatif)">
         <Textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
