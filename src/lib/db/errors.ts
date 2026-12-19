@@ -27,6 +27,8 @@ export function toAppError(error: unknown, context?: string): AppError {
   if (e.hint === 'INVOICE_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'CONSULTATION_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'PACK_ERROR') return new AppError(message, 'conflict');
+  if (e.hint === 'ACTIVITY_ERROR') return new AppError(message, 'conflict');
+  if (e.hint === 'SETTLEMENT_ERROR') return new AppError(message, 'conflict');
 
   if (e.code === '23505') {
     if (message.includes('sessions_box_start_unique')) {
@@ -70,6 +72,12 @@ export function toAppError(error: unknown, context?: string): AppError {
     if (context === 'pack_waivers' || context === 'pack_transfers') {
       return new AppError(
         'Les tables abandon/transfert de packs ne sont pas encore créées. Exécutez la migration 008_pack_abandon_transfer.sql dans Supabase.',
+        'unknown'
+      );
+    }
+    if (context === 'activities') {
+      return new AppError(
+        'Le référentiel des activités n’est pas encore créé. Exécutez la migration 009_activities_practitioners.sql dans Supabase.',
         'unknown'
       );
     }

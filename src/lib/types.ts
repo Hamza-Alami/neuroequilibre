@@ -50,6 +50,8 @@ export interface CentreSettings {
   invoice_tva_rate: number;
   invoice_tva_mention: string;
   invoice_footer: string;
+  pack_coverage_rule?: 'fifo' | 'full';
+  individual_session_billing?: boolean;
   updated_at?: string;
 }
 
@@ -312,6 +314,138 @@ export interface MessageTemplate {
   is_active: boolean;
 }
 
+export type ActivityKind = 'neurofeedback' | 'accompagnement' | 'other';
+
+export interface Activity {
+  id: string;
+  code: string;
+  name: string;
+  kind: ActivityKind;
+  requires_subtype: boolean;
+  practitioner_optional: boolean;
+  consultation_billable: boolean;
+  default_consultation_price: number;
+  default_consultation_minutes: number;
+  default_session_minutes: number;
+  default_session_price: number | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ActivitySubtype {
+  id: string;
+  activity_id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export type PractitionerGender = 'male' | 'female';
+export type PrestationKind = 'consultation' | 'session_individual' | 'session_pack';
+export type CompensationMode = 'percent' | 'fixed';
+export type SettlementMethod = 'especes' | 'cheque' | 'virement';
+export type PayStatus = 'unassigned' | 'not_done' | 'awaiting_client' | 'payable' | 'settled';
+export type DocumentKind = 'cv' | 'diploma' | 'certificate' | 'contract' | 'other';
+
+export interface Practitioner {
+  id: string;
+  gender: PractitionerGender | null;
+  last_name: string;
+  first_name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  profession: string | null;
+  specialties: string | null;
+  qualifications: string | null;
+  availability: string | null;
+  started_on: string | null;
+  ended_on: string | null;
+  is_active: boolean;
+  admin_notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface PractitionerRate {
+  id: string;
+  practitioner_id: string;
+  prestation_kind: PrestationKind;
+  mode: CompensationMode;
+  value: number;
+}
+
+export interface PractitionerScope {
+  id: string;
+  practitioner_id: string;
+  activity_id: string;
+  subtype_id: string | null;
+}
+
+export interface PractitionerDocument {
+  id: string;
+  practitioner_id: string;
+  kind: DocumentKind;
+  file_name: string;
+  storage_path: string;
+  mime_type: string | null;
+  created_at: string;
+}
+
+export interface PractitionerSettlement {
+  id: string;
+  practitioner_id: string;
+  paid_on: string;
+  amount: number;
+  method: SettlementMethod;
+  reference: string | null;
+  comment: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface CompensationRow {
+  session_id: string;
+  practitioner_id: string | null;
+  client_id: string;
+  starts_at: string;
+  appointment_type: AppointmentType;
+  activity_id: string;
+  subtype_id: string | null;
+  status: SessionStatus;
+  consultation_status: ConsultationStatus | null;
+  prestation_kind: PrestationKind | null;
+  client_amount: number | null;
+  compensation_amount: number | null;
+  mode: CompensationMode | null;
+  rate_value: number | null;
+  settled: boolean | null;
+  client_covered: boolean;
+  pay_status: PayStatus;
+}
+
+export interface AppointmentPayment {
+  id: string;
+  session_id: string;
+  amount: number;
+  paid_on: string;
+  method: PaymentMethod;
+  note: string | null;
+  receipt_number: string;
+  created_at: string;
+}
+
+export interface ConfidentialReport {
+  id: string;
+  session_id: string;
+  client_id: string;
+  practitioner_id: string | null;
+  body: string;
+  recommendations: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Session {
   id: string;
   client_id: string;
@@ -326,12 +460,19 @@ export interface Session {
   session_number: number | null;
   gap_override: boolean;
   notes: string | null;
+  activity_id: string;
+  subtype_id: string | null;
+  practitioner_id: string | null;
+  client_price: number | null;
   created_at: string;
 }
 
 export interface SessionWithRelations extends Session {
   client: Pick<Client, 'id' | 'code' | 'first_name' | 'last_name' | 'phone'> | null;
   box: Pick<Box, 'id' | 'name' | 'color' | 'is_active'> | null;
+  activity: Pick<Activity, 'id' | 'code' | 'name' | 'kind'> | null;
+  subtype: Pick<ActivitySubtype, 'id' | 'name'> | null;
+  practitioner: Pick<Practitioner, 'id' | 'first_name' | 'last_name'> | null;
   has_assessment?: boolean;
 }
 
@@ -344,6 +485,10 @@ export interface SessionInput {
   consultation_status?: ConsultationStatus | null;
   notes?: string | null;
   gap_override?: boolean;
+  activity_id?: string;
+  subtype_id?: string | null;
+  practitioner_id?: string | null;
+  client_price?: number | null;
 }
 
 export interface SlotIssue {

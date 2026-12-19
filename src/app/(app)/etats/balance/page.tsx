@@ -12,7 +12,9 @@ import { Alert, EmptyState, PageLoader } from '@/components/ui/Feedback';
 import { Segmented } from '@/components/ui/Segmented';
 import { CHARGE_PAYMENT_METHODS, listChargesBetween } from '@/lib/db/charges';
 import { errorMessage } from '@/lib/db/errors';
+import { listAppointmentPaymentsBetween } from '@/lib/db/appointment-payments';
 import { listPackSales, listPaymentsBetween, PAYMENT_METHODS } from '@/lib/db/packs';
+import { listSettlementsBetween } from '@/lib/db/practitioners';
 import { useAsync } from '@/lib/hooks';
 import { formatMoney } from '@/lib/money';
 import { monthsBetween } from '@/lib/periods';
@@ -37,7 +39,7 @@ const signed = (n: number, money: (n: number) => string) => (n > 0 ? `+${money(n
 const netTone = (n: number) => (n > 0 ? 'text-success' : n < 0 ? 'text-danger' : 'text-ink');
 
 export default function BalanceReportPage() {
-  const { settings } = useApp();
+  const { settings, isAdmin } = useApp();
   const money = (n: number) => formatMoney(n, settings.currency_label);
   const filter = usePeriodFilter();
   const { period } = filter;
@@ -52,9 +54,43 @@ export default function BalanceReportPage() {
     [period.from, period.to, period.valid]
   );
   const sales = useAsync(() => listPackSales(), []);
+  const extras = useAsync(
+    () => (period.valid ? listAppointmentPaymentsBetween(period.from, period.to).catch(() => []) : Promise.resolve([])),
+    [period.from, period.to, period.valid]
+  );
+  const settlements = useAsync(
+    () => (period.valid && isAdmin ? listSettlementsBetween(period.from, period.to).catch(() => []) : Promise.resolve([])),
+    [period.from, period.to, period.valid, isAdmin]
+  );
 
-  const incomeList = useMemo(() => payments.data ?? [], [payments.data]);
-  const expenseList = useMemo(() => charges.data ?? [], [charges.data]);
+  const incomeList = useMemo(() => {
+    const pack = payments.data ?? [];
+    const extra = (extras.data ?? []).map((p) => ({
+      ...p,
+      client_pack: {
+        pack_name: 'Rendez-vous',
+        client: (p.session as { client?: { id: string; code: string; first_name: string; last_name: string } } | null)?.client ?? null,
+      },
+    }));
+    return [...pack, ...extra];
+  }, [payments.data, extras.data]);
+  const expenseList = useMemo(() => {
+    const base = charges.data ?? [];
+    const paid = (settlements.data ?? []).map((s) => ({
+      id: s.id,
+      spent_on: s.paid_on,
+      label: 'Règlement intervenant',
+      amount: s.amount,
+      payment_method: s.method === 'especes' ? ('caisse' as const) : ('application_bancaire' as const),
+      category: 'Intervenants',
+      reference: s.reference,
+      notes: s.comment,
+      created_by: s.created_by,
+      created_at: s.created_at,
+      updated_at: s.created_at,
+    }));
+    return [...base, ...paid];
+  }, [charges.data, settlements.data]);
 
   const periodSales = useMemo(
     () => (sales.data ?? []).filter((s) => period.valid && s.sold_on >= period.from && s.sold_on <= period.to),

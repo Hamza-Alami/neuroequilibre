@@ -36,6 +36,13 @@ export const ENTITY_LABELS: Record<string, string> = {
   assessments: 'Évaluation',
   users: 'Utilisateur',
   legacy: 'Import',
+  activities: 'Activité',
+  activity_subtypes: 'Sous-activité',
+  practitioners: 'Intervenant',
+  practitioner_rates: 'Rémunération',
+  practitioner_settlements: 'Règlement intervenant',
+  appointment_payments: 'Encaissement rendez-vous',
+  client_practitioner_refs: 'Intervenant référent',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -55,4 +62,5 @@ export const ACTION_LABELS: Record<string, string> = {
   abandon: 'Abandon',
   waive: 'Renonciation',
   transfer: 'Transfert',
+  settle: 'Règlement',
 };

@@ -10,14 +10,18 @@ import type {
 import { unwrap } from './errors';
 
 const SESSION_SELECT =
-  '*, client:clients(id, code, first_name, last_name, phone), box:boxes(id, name, color, is_active), assessments(id)';
+  '*, client:clients(id, code, first_name, last_name, phone), box:boxes(id, name, color, is_active), activity:activities(id, code, name, kind), subtype:activity_subtypes(id, name), practitioner:practitioners(id, first_name, last_name), assessments(id)';
 
 type RawSession = SessionWithRelations & { assessments?: { id: string }[] | { id: string } | null };
 
 function normalize(row: RawSession): SessionWithRelations {
   const { assessments, ...rest } = row;
   const has = Array.isArray(assessments) ? assessments.length > 0 : Boolean(assessments);
-  return { ...rest, has_assessment: has };
+  return {
+    ...rest,
+    client_price: rest.client_price == null ? null : Number(rest.client_price),
+    has_assessment: has,
+  };
 }
 
 export async function listSessionsBetween(startIso: string, endIso: string): Promise<SessionWithRelations[]> {

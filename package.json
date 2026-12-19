@@ -10,7 +10,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "create-user": "node --env-file=.env.local scripts/create-user.mjs"
+    "create-user": "node --env-file=.env.local scripts/create-user.mjs",
+    "dev:test": "node scripts/dev-test.mjs",
+    "test:db": "node --experimental-strip-types scripts/test-spec-17-pglite.mjs",
+    "test:smoke": "node scripts/test-activities-practitioners.mjs && node scripts/test-pack-abandon-transfer.mjs && node scripts/test-optional-dob.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
@@ -28,6 +31,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

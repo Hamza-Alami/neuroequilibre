@@ -79,8 +79,15 @@ export function AgendaList({
                           ? 'Consultation'
                           : s.session_number
                             ? `Séance n°${s.session_number}`
-                            : 'Séance annulée'}{' '}
+                            : s.status === 'cancelled'
+                              ? 'Séance annulée'
+                              : 'Séance'}{' '}
                         · {s.duration_minutes} min
+                        {s.activity?.name ? ` · ${s.activity.name}` : ''}
+                        {s.subtype?.name ? ` · ${s.subtype.name}` : ''}
+                        {s.activity?.kind && s.activity.kind !== 'neurofeedback'
+                          ? ` · ${s.practitioner ? `${s.practitioner.first_name} ${s.practitioner.last_name}` : 'Intervenant non affecté'}`
+                          : ''}
                         {!consult && s.consultation_status === 'converted' && (
                           <span className="text-success">· issue de consultation</span>
                         )}

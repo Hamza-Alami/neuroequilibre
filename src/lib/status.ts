@@ -1,4 +1,4 @@
-import type { ConsultationStatus, DisplayStatus, Session } from '@/lib/types';
+import type { ActivityKind, ConsultationStatus, DisplayStatus, Session } from '@/lib/types';
 
 export function isConsultation(session: Pick<Session, 'appointment_type'>) {
   return session.appointment_type === 'consultation';
@@ -35,9 +35,12 @@ export const CONSULTATION_STATUS_LABELS: Record<ConsultationStatus, string> = {
 
 export type PlanningVisualKind =
   | 'consultation'
+  | 'consultation_accompagnement'
   | 'consultation_inactive'
   | 'session'
-  | 'session_cancelled';
+  | 'session_accompagnement'
+  | 'session_cancelled'
+  | 'session_accompagnement_cancelled';
 
 export interface PlanningAppearance {
   kind: PlanningVisualKind;
@@ -48,16 +51,26 @@ export interface PlanningAppearance {
   label: string;
 }
 
+function isAccompaniment(kind?: ActivityKind | null) {
+  return kind === 'accompagnement' || kind === 'other';
+}
+
 /**
  * Code couleur du planning :
- * - Bleu : consultation active (planifiée / réalisée non convertie)
+ * - Bleu : consultation Neurofeedback
+ * - Vert : séance Neurofeedback
+ * - Mauve : consultation Accompagnement personnel
+ * - Rose : séance Accompagnement personnel
  * - Orange : consultation annulée ou non honorée
- * - Vert : séance de neurofeedback active
- * - Vert barré : séance de neurofeedback annulée
+ * - Barré : séance annulée (vert ou rose selon l'activité)
  */
 export function planningAppearance(
-  session: Pick<Session, 'appointment_type' | 'status' | 'consultation_status' | 'session_number'>
+  session: Pick<Session, 'appointment_type' | 'status' | 'consultation_status' | 'session_number'> & {
+    activity?: { kind?: ActivityKind | null } | null;
+  }
 ): PlanningAppearance {
+  const accomp = isAccompaniment(session.activity?.kind);
+
   if (isConsultation(session)) {
     const cs = session.consultation_status ?? 'scheduled';
     if (cs === 'cancelled' || cs === 'no_show') {
@@ -68,6 +81,16 @@ export function planningAppearance(
         strikethrough: false,
         muted: false,
         label: cs === 'no_show' ? 'Consultation · Non honorée' : 'Consultation · Annulée',
+      };
+    }
+    if (accomp) {
+      return {
+        kind: 'consultation_accompagnement',
+        accent: '#7C3AED',
+        background: 'rgba(124, 58, 237, 0.12)',
+        strikethrough: false,
+        muted: false,
+        label: cs === 'completed_not_converted' ? 'Consultation · Réalisée' : 'Consultation',
       };
     }
     return {
@@ -82,12 +105,23 @@ export function planningAppearance(
 
   if (session.status === 'cancelled') {
     return {
-      kind: 'session_cancelled',
-      accent: '#2F7A55',
-      background: 'rgba(47, 122, 85, 0.10)',
+      kind: accomp ? 'session_accompagnement_cancelled' : 'session_cancelled',
+      accent: accomp ? '#DB2777' : '#2F7A55',
+      background: accomp ? 'rgba(219, 39, 119, 0.10)' : 'rgba(47, 122, 85, 0.10)',
       strikethrough: true,
       muted: true,
       label: 'Séance annulée',
+    };
+  }
+
+  if (accomp) {
+    return {
+      kind: 'session_accompagnement',
+      accent: '#DB2777',
+      background: 'rgba(219, 39, 119, 0.12)',
+      strikethrough: false,
+      muted: false,
+      label: 'Séance',
     };
   }
 
