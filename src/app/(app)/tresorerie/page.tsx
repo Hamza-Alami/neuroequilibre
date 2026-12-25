@@ -3,6 +3,7 @@
 import { ArrowRightLeft, Banknote, Landmark, Pencil, Plus, Scale, Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '@/components/app/AppProvider';
+import { PeriodCard, usePeriodFilter } from '@/components/reports/PeriodFilter';
 import { TransferModal } from '@/components/treasury/TransferModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +26,7 @@ import {
 } from '@/lib/db/treasury';
 import { useAsync } from '@/lib/hooks';
 import { formatMoney } from '@/lib/money';
-import { fmt, formatCalendarDate, todayKey } from '@/lib/time';
+import { fmt, formatCalendarDate } from '@/lib/time';
 import type { CashTransfer, TreasuryAccount, TreasuryMovementKind } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -36,8 +37,8 @@ export default function TreasuryPage() {
   const toast = useToast();
   const money = (n: number) => formatMoney(n, settings.currency_label);
   const [view, setView] = useState<View>('movements');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState(todayKey());
+  const filter = usePeriodFilter();
+  const { period } = filter;
   const [account, setAccount] = useState<TreasuryAccount | 'all'>('all');
   const [kind, setKind] = useState<TreasuryMovementKind | 'all'>('all');
   const [creating, setCreating] = useState(false);
@@ -50,8 +51,11 @@ export default function TreasuryPage() {
   const balances = useAsync(() => getTreasuryBalances(), []);
   const transfers = useAsync(() => listCashTransfers(), []);
   const movements = useAsync(
-    () => listTreasuryMovements({ from: from || undefined, to: to || undefined, account, kind }),
-    [from, to, account, kind]
+    () =>
+      period.valid
+        ? listTreasuryMovements({ from: period.from, to: period.to, account, kind })
+        : Promise.resolve([]),
+    [period.from, period.to, period.valid, account, kind]
   );
   const events = useAsync(
     () => (historyFor ? listCashTransferEvents(historyFor.id) : Promise.resolve([])),
@@ -59,14 +63,14 @@ export default function TreasuryPage() {
   );
 
   const filteredTransfers = useMemo(() => {
+    if (!period.valid) return [];
     return (transfers.data ?? []).filter((t) => {
-      if (from && t.transferred_on < from) return false;
-      if (to && t.transferred_on > to) return false;
+      if (t.transferred_on < period.from || t.transferred_on > period.to) return false;
       if (account !== 'all' && t.from_account !== account && t.to_account !== account) return false;
       if (kind !== 'all' && kind !== 'transfer') return false;
       return true;
     });
-  }, [transfers.data, from, to, account, kind]);
+  }, [transfers.data, period.from, period.to, period.valid, account, kind]);
 
   function reloadAll() {
     void balances.reload({ silent: true });
@@ -141,14 +145,10 @@ export default function TreasuryPage() {
         />
       </div>
 
+      <PeriodCard filter={filter} />
+
       <Card className="mb-6">
-        <div className="grid gap-4 md:grid-cols-4">
-          <Field label="Du">
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </Field>
-          <Field label="Au">
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </Field>
+        <div className="grid gap-4 md:grid-cols-2">
           <Field label="Compte">
             <Select value={account} onChange={(e) => setAccount(e.target.value as TreasuryAccount | 'all')}>
               <option value="all">Tous les comptes</option>
