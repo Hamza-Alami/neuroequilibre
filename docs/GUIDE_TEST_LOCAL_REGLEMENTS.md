@@ -59,8 +59,11 @@ Compte gestionnaire :
 Compte admin :
 
 - Encaisser 5 500 DH en espèces : la caisse augmente de 5 500 DH.
-- Trésorerie → Nouveau transfert caisse → carte bancaire, 5 500 DH, pièce facultative.
+- Un règlement carte, chèque, virement ou autre augmente le compte bancaire.
+- Trésorerie → Nouveau transfert caisse → compte bancaire, 5 500 DH, pièce facultative.
 - Caisse −5 500, banque +5 500, trésorerie globale inchangée.
+- Transferts aussi possibles caisse ↔ Fouad et banque ↔ Fouad. Les fonds Fouad restent dans la trésorerie globale.
+- Les listes de transfert ne proposent que Caisse espèces, Compte bancaire et Fonds détenus par Fouad.
 - États → Packs / Balance : le CA et le résultat net ne bougent pas à cause du transfert.
 - Modifier puis annuler le transfert : l’historique reste visible.
 

@@ -133,15 +133,16 @@ await check('exemple 5500 : caisse puis dépôt banque, CA et trésorerie global
   const req = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   await asUser(db, ADMIN, () =>
     db.query(
-      `select public.create_cash_transfer(current_date, 'caisse', 'carte', 5500, 'VERS-1', 'Dépôt', null, null, $1::uuid)`,
+      `select public.create_cash_transfer(current_date, 'caisse', 'banque', 5500, 'VERS-1', 'Dépôt', null, null, $1::uuid)`,
       [req]
     )
   );
   const after = (await db.query(`select * from public.treasury_balances()`)).rows;
   assert.equal(Number(after.find((r) => r.account === 'caisse').balance), 0);
-  assert.equal(Number(after.find((r) => r.account === 'carte').balance), 5500);
+  assert.equal(Number(after.find((r) => r.account === 'banque').balance), 5500);
   assert.equal(Number(after[0].total_balance), totalBefore);
   assert.equal(Number(after[0].bank_balance), 5500);
+  assert.equal(Number(after[0].fouad_balance), 0);
   const caAfter = Number((await db.query(`select coalesce(sum(amount),0) as ca from public.pack_payments`)).rows[0].ca);
   assert.equal(caAfter, caBefore);
   const charges = Number((await db.query(`select coalesce(sum(amount),0) as n from public.charges`)).rows[0].n);
@@ -152,7 +153,7 @@ await check('double envoi du même request_id : un seul transfert', async () => 
   const req = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   await asUser(db, ADMIN, () =>
     db.query(
-      `select public.create_cash_transfer(current_date, 'caisse', 'carte', 5500, 'VERS-1', 'Dépôt', null, null, $1::uuid)`,
+      `select public.create_cash_transfer(current_date, 'caisse', 'banque', 5500, 'VERS-1', 'Dépôt', null, null, $1::uuid)`,
       [req]
     )
   );
@@ -163,8 +164,8 @@ await check('double envoi du même request_id : un seul transfert', async () => 
 await check('manager ne peut pas créer, modifier ni annuler un transfert', async () => {
   const id = (await db.query(`select id from public.cash_transfers limit 1`)).rows[0].id;
   for (const sql of [
-    `select public.create_cash_transfer(current_date, 'carte', 'caisse', 10, null, null, null, null, gen_random_uuid())`,
-    `select public.update_cash_transfer('${id}', current_date, 'caisse', 'carte', 100, null, null, null, null)`,
+    `select public.create_cash_transfer(current_date, 'banque', 'caisse', 10, null, null, null, null, gen_random_uuid())`,
+    `select public.update_cash_transfer('${id}', current_date, 'caisse', 'banque', 100, null, null, null, null)`,
     `select public.cancel_cash_transfer('${id}', 'erreur')`,
   ]) {
     let blocked = false;
@@ -181,8 +182,9 @@ await check('manager ne peut pas créer, modifier ni annuler un transfert', asyn
 
 await check('montant positif, comptes distincts, solde source suffisant', async () => {
   const cases = [
-    `select public.create_cash_transfer(current_date, 'caisse', 'carte', 0, null, null, null, null, gen_random_uuid())`,
-    `select public.create_cash_transfer(current_date, 'carte', 'carte', 10, null, null, null, null, gen_random_uuid())`,
+    `select public.create_cash_transfer(current_date, 'caisse', 'banque', 0, null, null, null, null, gen_random_uuid())`,
+    `select public.create_cash_transfer(current_date, 'banque', 'banque', 10, null, null, null, null, gen_random_uuid())`,
+    `select public.create_cash_transfer(current_date, 'caisse', 'banque', 10, null, null, null, null, gen_random_uuid())`,
     `select public.create_cash_transfer(current_date, 'caisse', 'carte', 10, null, null, null, null, gen_random_uuid())`,
   ];
   for (const sql of cases) {
@@ -199,12 +201,12 @@ await check('montant positif, comptes distincts, solde source suffisant', async 
 await check('modification et annulation conservent l historique', async () => {
   const id = (await db.query(`select id from public.cash_transfers limit 1`)).rows[0].id;
   await asUser(db, ADMIN, () =>
-    db.query(`select public.update_cash_transfer($1, current_date, 'caisse', 'application', 2000, 'VERS-2', 'Ajusté', null, null)`, [
+    db.query(`select public.update_cash_transfer($1, current_date, 'caisse', 'fouad', 2000, 'VERS-2', 'Ajusté', null, null)`, [
       id,
     ])
   );
   const moved = (await db.query(`select * from public.cash_transfers where id = $1`, [id])).rows[0];
-  assert.equal(moved.to_account, 'application');
+  assert.equal(moved.to_account, 'fouad');
   assert.equal(Number(moved.amount), 2000);
   await asUser(db, ADMIN, () => db.query(`select public.cancel_cash_transfer($1, 'erreur de saisie')`, [id]));
   const cancelled = (await db.query(`select status, cancelled_reason from public.cash_transfers where id = $1`, [id])).rows[0];
@@ -216,29 +218,69 @@ await check('modification et annulation conservent l historique', async () => {
   assert.equal(cash, 5500);
 });
 
-await check('transfert carte → application (canaux bancaires déjà présents)', async () => {
+await check('transferts caisse → Fouad et banque → Fouad, pièce facultative', async () => {
   await asUser(db, ADMIN, () =>
     db.query(
-      `select public.create_cash_transfer(current_date, 'caisse', 'carte', 1000, null, null, 'doc/bordereau.pdf', 'bordereau.pdf', gen_random_uuid())`
+      `select public.create_cash_transfer(current_date, 'caisse', 'banque', 1000, null, null, 'doc/bordereau.pdf', 'bordereau.pdf', gen_random_uuid())`
     )
   );
   await asUser(db, ADMIN, () =>
     db.query(
-      `select public.create_cash_transfer(current_date, 'carte', 'application', 400, null, null, null, null, gen_random_uuid())`
+      `select public.create_cash_transfer(current_date, 'banque', 'fouad', 400, null, null, null, null, gen_random_uuid())`
     )
   );
   const rows = (await db.query(`select * from public.treasury_balances()`)).rows;
-  assert.equal(Number(rows.find((r) => r.account === 'carte').balance), 600);
-  assert.equal(Number(rows.find((r) => r.account === 'application').balance), 400);
+  assert.equal(Number(rows.find((r) => r.account === 'caisse').balance), 4500);
+  assert.equal(Number(rows.find((r) => r.account === 'banque').balance), 600);
+  assert.equal(Number(rows.find((r) => r.account === 'fouad').balance), 400);
+  assert.equal(Number(rows[0].total_balance), 5500);
   const doc = (await db.query(`select document_name from public.cash_transfers where document_name is not null`)).rows[0];
   assert.equal(doc.document_name, 'bordereau.pdf');
+});
+
+await check('correspondance : espèces → caisse ; carte, chèque, virement, autre → banque', async () => {
+  await db.exec(`
+    delete from public.cash_transfer_events;
+    delete from public.cash_transfers;
+    delete from public.pack_payment_edits;
+    delete from public.pack_payments;
+    delete from public.client_packs;
+    delete from public.clients;
+    delete from public.charges;
+  `);
+  const { packId } = await asUser(db, ADMIN, () => setupPack(db));
+  await asUser(db, ADMIN, () =>
+    db.query(
+      `insert into public.pack_payments (client_pack_id, amount, paid_on, method) values
+        ($1, 1000, current_date, 'especes'),
+        ($1, 800, current_date, 'carte'),
+        ($1, 700, current_date, 'cheque'),
+        ($1, 600, current_date, 'virement'),
+        ($1, 500, current_date, 'autre')`,
+      [packId]
+    )
+  );
+  await db.exec(`
+    insert into public.charges (spent_on, label, amount, payment_method)
+    values
+      (current_date, 'Charge caisse', 50, 'caisse'),
+      (current_date, 'Charge carte', 30, 'carte_bancaire'),
+      (current_date, 'Charge appli', 20, 'application_bancaire');
+  `);
+  const rows = (await db.query(`select * from public.treasury_balances()`)).rows;
+  assert.equal(Number(rows.find((r) => r.account === 'caisse').balance), 950);
+  assert.equal(Number(rows.find((r) => r.account === 'banque').balance), 2550);
+  assert.equal(Number(rows.find((r) => r.account === 'fouad').balance), 0);
+  assert.equal(Number(rows[0].total_balance), 3500);
 });
 
 await check('CA / charges / resultat : les transferts n entrent pas dans pack_payments ni charges', async () => {
   const payments = (await db.query(`select count(*)::int as n from public.pack_payments`)).rows[0].n;
   const charges = (await db.query(`select count(*)::int as n from public.charges`)).rows[0].n;
-  assert.equal(payments, 1);
-  assert.equal(charges, 0);
+  assert.equal(payments, 5);
+  assert.equal(charges, 3);
+  const ca = Number((await db.query(`select coalesce(sum(amount),0) as ca from public.pack_payments`)).rows[0].ca);
+  assert.equal(ca, 3600);
 });
 
 console.log(`\n${passed} tests OK`);

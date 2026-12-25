@@ -11,6 +11,7 @@ import { errorMessage } from '@/lib/db/errors';
 import {
   createCashTransfer,
   TREASURY_ACCOUNT_LIST,
+  TREASURY_ACCOUNTS,
   updateCashTransfer,
   uploadTransferDocument,
 } from '@/lib/db/treasury';
@@ -33,7 +34,7 @@ export function TransferModal({
   const currency = settings.currency_label;
   const [transferredOn, setTransferredOn] = useState(todayKey());
   const [fromAccount, setFromAccount] = useState<TreasuryAccount>('caisse');
-  const [toAccount, setToAccount] = useState<TreasuryAccount>('carte');
+  const [toAccount, setToAccount] = useState<TreasuryAccount>('banque');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [comment, setComment] = useState('');
@@ -50,7 +51,7 @@ export function TransferModal({
     if (open) {
       setTransferredOn(transfer?.transferred_on ?? todayKey());
       setFromAccount(transfer?.from_account ?? 'caisse');
-      setToAccount(transfer?.to_account ?? 'carte');
+      setToAccount(transfer?.to_account ?? 'banque');
       setAmount(transfer ? String(transfer.amount) : '');
       setReference(transfer?.reference ?? '');
       setComment(transfer?.comment ?? '');
@@ -204,7 +205,7 @@ export function TransferModal({
       <ConfirmDialog
         open={confirmOpen}
         title={transfer ? 'Confirmer la modification du transfert ?' : 'Confirmer le transfert ?'}
-        message={`${formatMoney(parseAmount(amount) || 0, currency)} · ${fromAccount} → ${toAccount}. Les soldes de comptes seront mis à jour. Le chiffre d’affaires, les charges et le résultat net restent inchangés.`}
+        message={`${formatMoney(parseAmount(amount) || 0, currency)} · ${TREASURY_ACCOUNTS[fromAccount]} → ${TREASURY_ACCOUNTS[toAccount]}. Les soldes de comptes seront mis à jour. Le chiffre d’affaires, les charges et le résultat net restent inchangés.`}
         confirmLabel="Confirmer"
         tone="warning"
         loading={saving}

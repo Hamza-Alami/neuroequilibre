@@ -108,7 +108,7 @@ export default function TreasuryPage() {
       <PageHeader
         eyebrow="Finance"
         title="Trésorerie"
-        description="Soldes de caisse et de banque, historique des mouvements et transferts internes. Un transfert ne modifie ni le chiffre d’affaires, ni les charges, ni le résultat net."
+        description="Soldes de caisse, de banque et des fonds détenus par Fouad. Un transfert ne modifie ni le chiffre d’affaires, ni les charges, ni le résultat net, ni la trésorerie globale."
         actions={
           isAdmin ? (
             <Button icon={Plus} onClick={() => setCreating(true)}>
@@ -124,20 +124,20 @@ export default function TreasuryPage() {
           icon={Landmark}
           label="Solde bancaire"
           value={<span className="text-[20px]">{money(b?.bank_balance ?? 0)}</span>}
-          hint={`Carte ${money(b?.by_account.carte ?? 0)} · Application ${money(b?.by_account.application ?? 0)}`}
         />
         <StatCard
           icon={Wallet}
           tone="muted"
-          label="Autres (chèques, divers)"
-          value={<span className="text-[20px]">{money(b?.other_balance ?? 0)}</span>}
+          label="Fonds détenus par Fouad"
+          value={<span className="text-[20px]">{money(b?.fouad_balance ?? 0)}</span>}
+          hint="Propriété du centre · inclus dans la trésorerie globale"
         />
         <StatCard
           icon={Scale}
           tone="success"
           label="Trésorerie globale"
           value={<span className="text-[20px]">{money(b?.total_balance ?? 0)}</span>}
-          hint="Somme des comptes · inchangée par un transfert"
+          hint="Caisse + banque + Fouad · inchangée par un transfert"
         />
       </div>
 

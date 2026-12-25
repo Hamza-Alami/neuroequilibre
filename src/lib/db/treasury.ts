@@ -11,9 +11,8 @@ import { unwrap } from './errors';
 
 export const TREASURY_ACCOUNTS: Record<TreasuryAccount, string> = {
   caisse: 'Caisse espèces',
-  carte: 'Carte bancaire',
-  application: 'Application bancaire',
-  autres: 'Autres (chèques, divers)',
+  banque: 'Compte bancaire',
+  fouad: 'Fonds détenus par Fouad',
 };
 
 export const TREASURY_ACCOUNT_LIST = (Object.keys(TREASURY_ACCOUNTS) as TreasuryAccount[]).map((value) => ({
@@ -49,9 +48,8 @@ export async function getTreasuryBalances(): Promise<TreasuryBalances> {
   const first = rows[0] ?? {};
   const by_account = {
     caisse: 0,
-    carte: 0,
-    application: 0,
-    autres: 0,
+    banque: 0,
+    fouad: 0,
   } as Record<TreasuryAccount, number>;
   for (const row of rows) {
     const account = row.account as TreasuryAccount;
@@ -60,7 +58,7 @@ export async function getTreasuryBalances(): Promise<TreasuryBalances> {
   return {
     cash_balance: num(first.cash_balance),
     bank_balance: num(first.bank_balance),
-    other_balance: num(first.other_balance),
+    fouad_balance: num(first.fouad_balance),
     total_balance: num(first.total_balance),
     by_account,
   };

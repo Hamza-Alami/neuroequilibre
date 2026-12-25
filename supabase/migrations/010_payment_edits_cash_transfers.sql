@@ -2,8 +2,8 @@
 -- NeuroÉquilibre — Migration 010
 --   · Modification des règlements clients (tous les utilisateurs staff)
 --   · Traçabilité : utilisateur, date/heure, anciennes et nouvelles valeurs
---   · Transferts internes de trésorerie (admin) entre les canaux déjà existants
---   · Soldes de caisse / banque / trésorerie globale, sans effet sur le CA
+--   · Transferts internes de trésorerie (admin) entre caisse, banque et Fouad
+--   · Soldes caisse / banque / fonds Fouad / trésorerie globale, sans effet sur le CA
 --
 -- Numérotée 010 : la 009 est réservée à la PR Activités et intervenants (non fusionnée).
 -- Cette migration ne dépend que de 002 → 008 (production actuelle).
@@ -206,22 +206,24 @@ revoke execute on function public.update_pack_payment(uuid, date, text, numeric,
 grant execute on function public.update_pack_payment(uuid, date, text, numeric, text, text) to authenticated;
 
 -- -----------------------------------------------------------------------------
--- Comptes de trésorerie = canaux déjà utilisés par la balance
---   caisse        ↔ règlements espèces / charges caisse
---   carte         ↔ règlements carte / charges carte bancaire
---   application   ↔ règlements virement / charges application bancaire
---   autres        ↔ chèques et divers (pas de sortie charges dédiée)
--- Il n'existe pas de second compte bancaire nominatif dans le modèle actuel.
+-- Comptes de trésorerie (distincts des modes de règlement)
+--   caisse  Caisse espèces
+--   banque  Compte bancaire
+--   fouad   Fonds détenus par Fouad (propriété du centre, dans la trésorerie)
+-- Correspondance des encaissements :
+--   espèces                         → caisse
+--   carte, chèque, virement, autre  → banque
+--   charges caisse                  → caisse
+--   charges carte / application     → banque
+--   fonds Fouad                     → uniquement par transfert
 -- -----------------------------------------------------------------------------
 
 create table if not exists public.cash_transfers (
   id uuid primary key default gen_random_uuid(),
   request_id uuid not null unique,
   transferred_on date not null,
-  from_account text not null
-    check (from_account in ('caisse', 'carte', 'application', 'autres')),
-  to_account text not null
-    check (to_account in ('caisse', 'carte', 'application', 'autres')),
+  from_account text not null,
+  to_account text not null,
   amount numeric(12, 2) not null check (amount > 0),
   reference text,
   comment text,
@@ -236,6 +238,17 @@ create table if not exists public.cash_transfers (
   cancelled_reason text,
   constraint cash_transfers_distinct_accounts check (from_account <> to_account)
 );
+
+alter table public.cash_transfers drop constraint if exists cash_transfers_from_account_check;
+alter table public.cash_transfers drop constraint if exists cash_transfers_to_account_check;
+alter table public.cash_transfers drop constraint if exists cash_transfers_from_account_allowed;
+alter table public.cash_transfers drop constraint if exists cash_transfers_to_account_allowed;
+alter table public.cash_transfers
+  add constraint cash_transfers_from_account_allowed
+  check (from_account in ('caisse', 'banque', 'fouad'));
+alter table public.cash_transfers
+  add constraint cash_transfers_to_account_allowed
+  check (to_account in ('caisse', 'banque', 'fouad'));
 
 create index if not exists cash_transfers_on_idx on public.cash_transfers (transferred_on desc, created_at desc);
 create index if not exists cash_transfers_from_idx on public.cash_transfers (from_account, transferred_on);
@@ -263,9 +276,7 @@ create or replace function public.treasury_account_for_payment(p_method text)
 returns text language sql immutable as $$
   select case p_method
     when 'especes' then 'caisse'
-    when 'carte' then 'carte'
-    when 'virement' then 'application'
-    else 'autres'
+    else 'banque'
   end;
 $$;
 
@@ -273,8 +284,8 @@ create or replace function public.treasury_account_for_charge(p_method text)
 returns text language sql immutable as $$
   select case p_method
     when 'caisse' then 'caisse'
-    when 'carte_bancaire' then 'carte'
-    when 'application_bancaire' then 'application'
+    when 'carte_bancaire' then 'banque'
+    when 'application_bancaire' then 'banque'
     else null
   end;
 $$;
@@ -293,7 +304,7 @@ declare
   v_tin numeric;
   v_tout numeric;
 begin
-  if p_account not in ('caisse', 'carte', 'application', 'autres') then
+  if p_account not in ('caisse', 'banque', 'fouad') then
     raise exception using errcode = 'P0001', hint = 'TREASURY_ERROR',
       message = 'Compte de trésorerie inconnu.';
   end if;
@@ -327,34 +338,32 @@ begin
 end;
 $$;
 
-create or replace function public.treasury_balances()
+drop function if exists public.treasury_balances();
+
+create function public.treasury_balances()
 returns table (
   account text,
   balance numeric,
   cash_balance numeric,
   bank_balance numeric,
-  other_balance numeric,
+  fouad_balance numeric,
   total_balance numeric
 )
 language sql stable security invoker set search_path = public as $$
   with b as (
     select
       public.treasury_balance('caisse') as cash_balance,
-      public.treasury_balance('carte') as carte_balance,
-      public.treasury_balance('application') as application_balance,
-      public.treasury_balance('autres') as other_balance
+      public.treasury_balance('banque') as bank_balance,
+      public.treasury_balance('fouad') as fouad_balance
   )
-  select x.account, x.balance, b.cash_balance,
-         (b.carte_balance + b.application_balance) as bank_balance,
-         b.other_balance,
-         (b.cash_balance + b.carte_balance + b.application_balance + b.other_balance) as total_balance
+  select x.account, x.balance, b.cash_balance, b.bank_balance, b.fouad_balance,
+         (b.cash_balance + b.bank_balance + b.fouad_balance) as total_balance
   from b
   cross join lateral (
     values
       ('caisse', b.cash_balance),
-      ('carte', b.carte_balance),
-      ('application', b.application_balance),
-      ('autres', b.other_balance)
+      ('banque', b.bank_balance),
+      ('fouad', b.fouad_balance)
   ) as x(account, balance);
 $$;
 
@@ -501,8 +510,8 @@ begin
       message = 'Le montant du transfert doit être positif.';
   end if;
   if p_from_account is null or p_to_account is null
-     or p_from_account not in ('caisse', 'carte', 'application', 'autres')
-     or p_to_account not in ('caisse', 'carte', 'application', 'autres') then
+     or p_from_account not in ('caisse', 'banque', 'fouad')
+     or p_to_account not in ('caisse', 'banque', 'fouad') then
     raise exception using errcode = 'P0001', hint = 'TREASURY_ERROR',
       message = 'Compte de trésorerie invalide.';
   end if;
@@ -576,8 +585,8 @@ begin
       message = 'Le montant du transfert doit être positif.';
   end if;
   if p_from_account is null or p_to_account is null
-     or p_from_account not in ('caisse', 'carte', 'application', 'autres')
-     or p_to_account not in ('caisse', 'carte', 'application', 'autres') then
+     or p_from_account not in ('caisse', 'banque', 'fouad')
+     or p_to_account not in ('caisse', 'banque', 'fouad') then
     raise exception using errcode = 'P0001', hint = 'TREASURY_ERROR',
       message = 'Compte de trésorerie invalide.';
   end if;
@@ -811,7 +820,17 @@ begin
       to_char((v_row ->> 'transferred_on')::date, 'DD/MM/YYYY'))
     when 'cash_transfers' then concat_ws(' · ',
       public.money_text((v_row ->> 'amount')::numeric),
-      (v_row ->> 'from_account') || ' → ' || (v_row ->> 'to_account'),
+      (case v_row ->> 'from_account'
+        when 'caisse' then 'Caisse espèces'
+        when 'banque' then 'Compte bancaire'
+        when 'fouad' then 'Fonds détenus par Fouad'
+        else v_row ->> 'from_account'
+      end) || ' → ' || (case v_row ->> 'to_account'
+        when 'caisse' then 'Caisse espèces'
+        when 'banque' then 'Compte bancaire'
+        when 'fouad' then 'Fonds détenus par Fouad'
+        else v_row ->> 'to_account'
+      end),
       to_char((v_row ->> 'transferred_on')::date, 'DD/MM/YYYY'),
       case when v_row ->> 'status' = 'cancelled' then 'Annulé' end)
     when 'client_status_changes' then concat_ws(' · ',

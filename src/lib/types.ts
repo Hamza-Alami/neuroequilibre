@@ -201,7 +201,7 @@ export interface PackPaymentEdit {
   new_values: Record<string, unknown>;
 }
 
-export type TreasuryAccount = 'caisse' | 'carte' | 'application' | 'autres';
+export type TreasuryAccount = 'caisse' | 'banque' | 'fouad';
 export type CashTransferStatus = 'posted' | 'cancelled';
 export type TreasuryMovementKind = 'payment' | 'charge' | 'transfer';
 
@@ -239,7 +239,7 @@ export interface CashTransferEvent {
 export interface TreasuryBalances {
   cash_balance: number;
   bank_balance: number;
-  other_balance: number;
+  fouad_balance: number;
   total_balance: number;
   by_account: Record<TreasuryAccount, number>;
 }

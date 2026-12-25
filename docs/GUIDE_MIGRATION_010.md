@@ -23,11 +23,13 @@ Fichier : `supabase/migrations/010_payment_edits_cash_transfers.sql`
 | `pack_payment_edits` | Utilisateur, date/heure, anciennes et nouvelles valeurs |
 | `cash_transfers` | Un transfert = une ligne (débit source + crédit destinataire) |
 | RPC `create_cash_transfer` / `update_cash_transfer` / `cancel_cash_transfer` | Admin uniquement ; `request_id` unique anti double envoi |
-| `treasury_balance` / `treasury_balances` | Soldes caisse, banque (carte + application), autres, total |
+| `treasury_balance` / `treasury_balances` | Soldes caisse, banque, fonds Fouad, total |
 | Vue `treasury_movements` | Historique règlements, charges et transferts |
 | Bucket `cash-transfer-docs` | Pièce justificative facultative, privé |
 
-Les comptes suivent les canaux déjà présents : caisse espèces, carte bancaire, application bancaire, autres (chèques, divers). Aucun second compte bancaire nominatif n’existait.
+Les comptes de trésorerie sont distincts des modes de règlement : **Caisse espèces**, **Compte bancaire**, **Fonds détenus par Fouad**. Transferts autorisés dans les deux sens entre ces trois comptes. Carte, chèque et virement restent des modes de règlement, pas des comptes de transfert.
+
+Correspondance des soldes : espèces → caisse ; carte, chèque, virement, autre → banque ; charges caisse → caisse ; charges carte ou application bancaire → banque. Les fonds Fouad ne bougent que par transfert et restent dans la trésorerie globale.
 
 Un transfert n’écrit ni dans `pack_payments` ni dans `charges` : CA, charges et résultat net restent calculés comme avant.
 
