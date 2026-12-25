@@ -27,7 +27,7 @@ export function WeekView({
   const today = todayKey();
 
   return (
-    <div className="scrollbar-thin overflow-x-auto">
+    <div className="scrollbar-thin overflow-x-auto overflow-y-clip">
       <table className="w-full min-w-[900px] table-fixed border-collapse">
         <thead>
           <tr>

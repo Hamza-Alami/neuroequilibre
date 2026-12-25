@@ -219,8 +219,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      <main className="lg:pl-[248px]">
-        <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</div>
+      <main className="min-w-0 lg:pl-[248px]">
+        <div className="mx-auto w-full min-w-0 max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</div>
       </main>
     </div>
   );

@@ -66,6 +66,9 @@
 
 html {
   background: var(--bg);
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
 }
 
 body {
@@ -73,6 +76,15 @@ body {
   color: var(--ink);
   font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-feature-settings: 'cv11', 'ss01';
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+/* overflow-x:auto computes overflow-y to auto and traps the wheel.
+   Keep these wrappers horizontal-only so the page stays the vertical scroller. */
+.overflow-x-auto {
+  overflow-y: clip;
 }
 
 ::selection {

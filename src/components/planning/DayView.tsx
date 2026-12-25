@@ -103,7 +103,7 @@ export function DayView({
   }
 
   return (
-    <div className="scrollbar-thin overflow-x-auto">
+    <div className="scrollbar-thin overflow-x-auto overflow-y-clip pt-2">
       <div className="min-w-fit" style={{ minWidth: 64 + boxes.length * 200 }}>
         <div className="sticky top-0 z-10 flex border-b border-line bg-surface">
           <div className="w-16 shrink-0" />

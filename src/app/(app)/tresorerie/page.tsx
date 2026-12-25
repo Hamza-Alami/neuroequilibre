@@ -172,7 +172,7 @@ export default function TreasuryPage() {
         </div>
       </Card>
 
-      <Card padded={false} className="overflow-hidden">
+      <Card padded={false} className="overflow-x-clip">
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">
           <Segmented
             size="sm"
@@ -195,7 +195,7 @@ export default function TreasuryPage() {
           (movements.data ?? []).length === 0 ? (
             <EmptyState icon={ArrowRightLeft} title="Aucun mouvement" description="Aucun mouvement ne correspond aux filtres." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto overflow-y-clip">
               <table className="w-full min-w-[760px] text-left">
                 <thead>
                   <tr className="border-b border-line bg-surface-muted text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
@@ -232,7 +232,7 @@ export default function TreasuryPage() {
         ) : filteredTransfers.length === 0 ? (
           <EmptyState icon={ArrowRightLeft} title="Aucun transfert" description="Aucun transfert interne enregistré." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-clip">
             <table className="w-full min-w-[860px] text-left">
               <thead>
                 <tr className="border-b border-line bg-surface-muted text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
@@ -241,7 +241,7 @@ export default function TreasuryPage() {
                   <th className="px-3 py-3">Référence</th>
                   <th className="px-3 py-3">Statut</th>
                   <th className="px-3 py-3 text-right">Montant</th>
-                  <th className="px-5 py-3" />
+                  <th className="sticky right-0 bg-surface-muted px-5 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -268,8 +268,8 @@ export default function TreasuryPage() {
                       {t.status === 'cancelled' ? <Badge tone="danger">Annulé</Badge> : <Badge tone="success">Comptabilisé</Badge>}
                     </td>
                     <td className="tabular px-3 py-2.5 text-right text-[14px] font-medium">{money(t.amount)}</td>
-                    <td className="px-5 py-2.5 text-right">
-                      <div className="flex justify-end gap-1">
+                    <td className="sticky right-0 bg-surface px-5 py-2.5 text-right">
+                      <div className="flex flex-wrap justify-end gap-1">
                         <Button size="sm" variant="ghost" onClick={() => setHistoryFor(t)}>
                           Historique
                         </Button>
