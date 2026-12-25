@@ -186,8 +186,75 @@ export interface PackPayment {
   paid_on: string;
   method: PaymentMethod;
   note: string | null;
+  reference: string | null;
   receipt_number: string;
   created_at: string;
+}
+
+export interface PackPaymentEdit {
+  id: string;
+  payment_id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  edited_at: string;
+  old_values: Record<string, unknown>;
+  new_values: Record<string, unknown>;
+}
+
+export type TreasuryAccount = 'caisse' | 'carte' | 'application' | 'autres';
+export type CashTransferStatus = 'posted' | 'cancelled';
+export type TreasuryMovementKind = 'payment' | 'charge' | 'transfer';
+
+export interface CashTransfer {
+  id: string;
+  request_id: string;
+  transferred_on: string;
+  from_account: TreasuryAccount;
+  to_account: TreasuryAccount;
+  amount: number;
+  reference: string | null;
+  comment: string | null;
+  document_path: string | null;
+  document_name: string | null;
+  status: CashTransferStatus;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  cancelled_reason: string | null;
+}
+
+export interface CashTransferEvent {
+  id: string;
+  transfer_id: string;
+  action: 'create' | 'update' | 'cancel';
+  actor_id: string | null;
+  actor_name: string | null;
+  occurred_at: string;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+}
+
+export interface TreasuryBalances {
+  cash_balance: number;
+  bank_balance: number;
+  other_balance: number;
+  total_balance: number;
+  by_account: Record<TreasuryAccount, number>;
+}
+
+export interface TreasuryMovement {
+  id: string;
+  moved_on: string;
+  account: TreasuryAccount;
+  kind: TreasuryMovementKind;
+  amount_in: number;
+  amount_out: number;
+  reference: string | null;
+  comment: string | null;
+  source_id: string;
+  status: string | null;
 }
 
 export type InvoiceStatus = 'issued' | 'cancelled';
