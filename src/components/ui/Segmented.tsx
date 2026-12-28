@@ -66,7 +66,7 @@ export function Tabs<T extends string>({
   tabs: { value: T; label: ReactNode; count?: number }[];
 }) {
   return (
-    <div className="scrollbar-thin -mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <div className="scrollbar-thin -mx-1 mb-6 flex gap-1 overflow-x-auto overflow-y-clip border-b border-line px-1">
       {tabs.map((t) => {
         const active = t.value === value;
         return (

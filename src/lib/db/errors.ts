@@ -24,6 +24,7 @@ export function toAppError(error: unknown, context?: string): AppError {
   if (e.hint === 'SLOT_ERROR') return new AppError(message, 'slot');
   if (e.hint === 'GAP_WARNING') return new AppError(message, 'gap');
   if (e.hint === 'PAYMENT_ERROR') return new AppError(message, 'conflict');
+  if (e.hint === 'TREASURY_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'INVOICE_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'CONSULTATION_ERROR') return new AppError(message, 'conflict');
   if (e.hint === 'PACK_ERROR') return new AppError(message, 'conflict');
@@ -70,6 +71,12 @@ export function toAppError(error: unknown, context?: string): AppError {
     if (context === 'pack_waivers' || context === 'pack_transfers') {
       return new AppError(
         'Les tables abandon/transfert de packs ne sont pas encore créées. Exécutez la migration 008_pack_abandon_transfer.sql dans Supabase.',
+        'unknown'
+      );
+    }
+    if (context === 'pack_payments' || context === 'pack_payment_edits' || context === 'treasury') {
+      return new AppError(
+        'Les tables de règlements et de trésorerie ne sont pas encore à jour. Exécutez la migration 010_payment_edits_cash_transfers.sql dans Supabase.',
         'unknown'
       );
     }

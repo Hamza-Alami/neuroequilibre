@@ -17,7 +17,7 @@ const TABS = [
 export function ReportTabs() {
   const pathname = usePathname();
   return (
-    <div className="scrollbar-thin -mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <div className="scrollbar-thin -mx-1 mb-6 flex gap-1 overflow-x-auto overflow-y-clip border-b border-line px-1">
       {TABS.map((t) => {
         const active = pathname.startsWith(t.href);
         return (

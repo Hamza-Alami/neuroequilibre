@@ -31,6 +31,7 @@ export function PaymentModal({
   const [amount, setAmount] = useState('');
   const [paidOn, setPaidOn] = useState(todayKey());
   const [method, setMethod] = useState<PaymentMethod>('especes');
+  const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,6 +44,7 @@ export function PaymentModal({
       setAmount(pack.remaining_amount > 0 ? String(pack.remaining_amount) : '');
       setPaidOn(todayKey());
       setMethod('especes');
+      setReference('');
       setNote('');
       setError(null);
       setSaved(null);
@@ -60,7 +62,7 @@ export function PaymentModal({
     setSaving(true);
     setError(null);
     try {
-      const payment = await addPayment({ clientPackId: pack.id, amount: value, paidOn, method, note });
+      const payment = await addPayment({ clientPackId: pack.id, amount: value, paidOn, method, note, reference });
       toast.success(`Règlement enregistré · reçu ${payment.receipt_number}.`);
       setSaved({ payment, paidToDate: pack.paid_amount + payment.amount });
       onSaved();
@@ -132,8 +134,11 @@ export function PaymentModal({
             </Select>
           </Field>
         </div>
-        <Field label="Remarque" hint="Imprimée sur le reçu.">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="N° de chèque, référence…" />
+        <Field label="Référence" hint="Facultatif : n° de chèque, virement…">
+          <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+        </Field>
+        <Field label="Commentaire" hint="Imprimé sur le reçu.">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
     </Modal>

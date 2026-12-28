@@ -99,7 +99,14 @@ export default function JournalPage() {
                         <Badge tone={actionTone(r.action)}>{ACTION_LABELS[r.action] ?? r.action}</Badge>
                       </td>
                       <td className="px-3 py-2.5 text-ink-soft">{ENTITY_LABELS[r.entity] ?? r.entity}</td>
-                      <td className="px-5 py-2.5 text-ink">{r.label ?? '—'}</td>
+                      <td className="px-5 py-2.5 text-ink">
+                        {r.label ?? '—'}
+                        {r.details && (r.entity === 'pack_payments' || r.entity === 'cash_transfers') && r.action === 'update' && (
+                          <pre className="mt-1 max-w-xl overflow-x-auto whitespace-pre-wrap text-[11px] text-ink-muted">
+                            {JSON.stringify(r.details, null, 2)}
+                          </pre>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

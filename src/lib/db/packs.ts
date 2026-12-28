@@ -46,7 +46,11 @@ function toClientPack(row: Record<string, unknown>): ClientPack {
 }
 
 function toPayment(row: Record<string, unknown>): PackPayment {
-  return { ...(row as unknown as PackPayment), amount: num(row.amount) };
+  return {
+    ...(row as unknown as PackPayment),
+    amount: num(row.amount),
+    reference: (row.reference as string | null | undefined) ?? null,
+  };
 }
 
 function toWaiver(row: Record<string, unknown>): PackWaiver {
@@ -179,7 +183,14 @@ export async function listPaymentsBetween(from: string, to: string): Promise<Pay
   }));
 }
 
-export async function addPayment(input: { clientPackId: string; amount: number; paidOn: string; method: PaymentMethod; note: string }) {
+export async function addPayment(input: {
+  clientPackId: string;
+  amount: number;
+  paidOn: string;
+  method: PaymentMethod;
+  note: string;
+  reference?: string;
+}) {
   const res = await getSupabase()
     .from('pack_payments')
     .insert({
@@ -188,10 +199,40 @@ export async function addPayment(input: { clientPackId: string; amount: number; 
       paid_on: input.paidOn,
       method: input.method,
       note: input.note.trim() || null,
+      reference: input.reference?.trim() || null,
     })
     .select('*')
     .single();
   return toPayment(unwrap(res) as Record<string, unknown>);
+}
+
+export async function updatePayment(input: {
+  id: string;
+  amount: number;
+  paidOn: string;
+  method: PaymentMethod;
+  note: string;
+  reference: string;
+}) {
+  const res = await getSupabase().rpc('update_pack_payment', {
+    p_id: input.id,
+    p_paid_on: input.paidOn,
+    p_method: input.method,
+    p_amount: input.amount,
+    p_reference: input.reference.trim() || null,
+    p_note: input.note.trim() || null,
+  });
+  return toPayment(unwrap(res, 'pack_payments') as Record<string, unknown>);
+}
+
+export async function listPaymentEdits(paymentId: string) {
+  const res = await getSupabase()
+    .from('pack_payment_edits')
+    .select('*')
+    .eq('payment_id', paymentId)
+    .order('edited_at', { ascending: false });
+  if (res.error && (res.error.code === 'PGRST205' || res.error.code === '42P01')) return [];
+  return unwrap(res, 'pack_payment_edits') as import('@/lib/types').PackPaymentEdit[];
 }
 
 export async function deletePayment(id: string) {

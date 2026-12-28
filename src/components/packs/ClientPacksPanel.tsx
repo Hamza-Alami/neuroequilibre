@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { AbandonPackModal } from './AbandonPackModal';
 import { CancelInvoiceModal } from './CancelInvoiceModal';
 import { EditClientPackModal } from './EditClientPackModal';
+import { EditPaymentModal } from './EditPaymentModal';
 import { InvoiceModal } from './InvoiceModal';
 import { PaymentModal } from './PaymentModal';
 import { SellPackModal } from './SellPackModal';
@@ -51,6 +52,7 @@ export function ClientPacksPanel({
   const [transferring, setTransferring] = useState<ClientPack | null>(null);
   const [toDelete, setToDelete] = useState<ClientPack | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<PackPayment | null>(null);
+  const [paymentToEdit, setPaymentToEdit] = useState<PackPayment | null>(null);
   const [invoicing, setInvoicing] = useState<ClientPack | null>(null);
   const [invoiceToCancel, setInvoiceToCancel] = useState<Invoice | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -320,6 +322,7 @@ export function ClientPacksPanel({
                           <span className="tabular text-[12px] font-medium text-ink-muted">{x.receipt_number}</span> ·{' '}
                           {formatCalendarDate(x.paid_on, 'dd/MM/yyyy')} · {PAYMENT_METHODS[x.method]}
                           {i === 0 && <span className="text-ink-muted"> · avance</span>}
+                          {x.reference && <span className="text-ink-muted"> · réf. {x.reference}</span>}
                           {x.note && <span className="text-ink-muted"> · {x.note}</span>}
                         </span>
                         <span className="flex items-center gap-2">
@@ -333,6 +336,15 @@ export function ClientPacksPanel({
                             onClick={() => receipt(p, list, i)}
                           >
                             Reçu
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={Pencil}
+                            title="Modifier le règlement"
+                            onClick={() => setPaymentToEdit(x)}
+                          >
+                            Modifier
                           </Button>
                           {isAdmin && (
                             <button
@@ -427,6 +439,12 @@ export function ClientPacksPanel({
 
       <SellPackModal open={selling} client={client} onClose={() => setSelling(false)} onSold={onChanged} />
       <PaymentModal pack={paying} client={client} onClose={() => setPaying(null)} onSaved={onChanged} />
+      <EditPaymentModal
+        pack={paymentToEdit ? packs.find((p) => p.id === paymentToEdit.client_pack_id) ?? null : null}
+        payment={paymentToEdit}
+        onClose={() => setPaymentToEdit(null)}
+        onSaved={onChanged}
+      />
       <InvoiceModal pack={invoicing} client={client} onClose={() => setInvoicing(null)} onIssued={onChanged} />
       <CancelInvoiceModal invoice={invoiceToCancel} onClose={() => setInvoiceToCancel(null)} onCancelled={onChanged} />
       <EditClientPackModal pack={editing} onClose={() => setEditing(null)} onSaved={onChanged} />
